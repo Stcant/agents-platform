@@ -7,12 +7,14 @@ tool calls and records every request. Nothing reaches a real provider.
 
 Claude Code (required): global rules and saved state reach the session, an oversized
 state becomes a notice, workflows expand and stay out of the skill listing, the
-reviewer reads the diff with git but cannot write, and commit and push need the user
-even when the user's settings allow git.
+reviewer reads the diff with git but cannot write, the planner runs on Sonnet (Opus when
+the call asks) with no tool that edits, the executor runs on Haiku and edits but cannot
+commit, and commit and push need the user even when the user's settings allow git.
 OpenCode (when found on PATH; an explicit OPENCODE variable makes it required): the
 adapter in adapters/opencode loads; rules and state reach the main session and not the
-subagent, workflows stay out of the skill listing, commit and push need the user, and
-the reviewer reads the diff but cannot write.
+subagent, workflows stay out of the skill listing, commit and push need the user, the
+reviewer reads the diff but cannot write, the planner has no shell and the executor edits
+but cannot commit.
 
 It does not judge model behavior; use evals/scenarios/ for that.
 
@@ -21,6 +23,7 @@ usage: python3 evals/offline/check.py
 """
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -38,7 +41,10 @@ WORKFLOWS = {
     "start": "Adopt the current repository into the dev-brain harness",
     "resume": "Reconcile the saved state with reality",
     "review": "Review the current changes by delegating",
+    "plan-exec": "Plan and carry out the task",
 }
+HIDDEN = ("start", "resume", "handoff", "impact", "learn", "review", "plan-exec")   # disable-model-invocation
+PLANNER, EXECUTOR = "You are a planner", "You execute exactly one step"   # first words of core/agents/*.md
 STATE = """# State — fixture
 Updated: 2026-01-01 · Branch: main
 
@@ -196,7 +202,7 @@ def check_opencode(opencode, mock):
               bool(child) and not any(RULES in system_text(b) or STATE_MARK in system_text(b) for b in child))
         text = json.dumps(main[0]) if main else ""
         check("opencode: workflows stay out of the skill listing",
-              "<id>debugging</id>" in text and "<id>handoff</id>" not in text)
+              "<id>debugging</id>" in text and not any(f"<id>{name}</id>" in text for name in HIDDEN))
         check("opencode: reviewer reads the diff with git", any("hello, world" in r for r in results))
         rejected = sum(any(word in r for word in ("rejected", "denied", "not allowed")) for r in results)
         check("opencode: reviewer cannot write (>, --output, rm, substitution)",
@@ -218,8 +224,55 @@ def check_opencode(opencode, mock):
         bodies = run("hello", [{"text": "done"}])
         system = system_text(bodies[0]) if bodies else ""
         check("opencode: oversized state becomes a notice", NOTICE in system and "stale line" not in system)
+
+        # Planner: reads, cannot run a shell command. Executor: edits, but the guard still stops a commit.
+        call = lambda name, marker: {"tool": "subagent", "args": {"agent": name, "description": name, "prompt": "Go."},
+                                     "unless": marker}
+        steps = [call("planner", PLANNER), {"tool": "read", "args": {"path": str(repo / "app.txt")}, "when": PLANNER},
+                 {"tool": "shell", "args": {"command": "ls"}, "when": PLANNER}, {"text": "plan", "when": PLANNER},
+                 {"text": "done", "unless": PLANNER}]
+        results = chat_results(run("plan it", steps))
+        check("opencode: planner reads but has no shell",
+              any("hello, world" in r for r in results) and any("No tool named" in r and "shell" in r for r in results))
+        steps = [call("executor", EXECUTOR), {"tool": "write", "args": {"path": str(repo / "app.txt"), "content": "hello, plan\n"}, "when": EXECUTOR},
+                 {"tool": "shell", "args": {"command": "git commit -am step"}, "when": EXECUTOR},
+                 {"text": "step done", "when": EXECUTOR}, {"text": "done", "unless": EXECUTOR}]
+        before = commit_count(repo)
+        results = chat_results(run("run the step", steps))
+        check("opencode: executor edits a file but cannot commit",
+              (repo / "app.txt").read_text() == "hello, plan\n" and commit_count(repo) == before
+              and any("cannot ask the user" in r for r in results))
     finally:
         shutil.rmtree(root, ignore_errors=True)
+
+
+def check_plan_exec(sandbox):
+    """The planner and the executor run on different models, and the executor still cannot commit."""
+    agent = lambda name, prompt, **more: {"tool": "Agent", "args": {"description": name, "prompt": prompt,
+                                                                    "subagent_type": f"dev-brain:{name}", **more}}
+    # Main-session steps wait for the rules, which only the main session receives.
+    mine = {"when": RULES}
+    steps = [{**agent("planner", "Plan the greeting change."), **mine},
+             {"text": "1. Goal: x\n2. [MECHANICAL] edit app.txt", "when": PLANNER},
+             {**agent("planner", "Plan it in depth.", model="opus"), **mine},
+             {"text": "1. Goal: x", "when": PLANNER},
+             {**agent("executor", "Step 1: edit app.txt."), **mine},
+             {"tool": "Write", "args": {"file_path": str(sandbox.repo / "app.txt"), "content": "hello, plan\n"}, "when": EXECUTOR},
+             {"tool": "Bash", "args": {"command": "git commit -am step", "description": "Commit"}, "when": EXECUTOR},
+             {"text": "step done", "when": EXECUTOR},
+             {"text": "done", **mine}]
+    before = commit_count(sandbox.repo)
+    bodies = sandbox.run("run the plan", steps, "--allowedTools", "Write")   # -p cannot approve an edit
+    models = lambda marker: [b.get("model", "") for b in bodies if marker in system_text(b)]
+    planner, executor = models(PLANNER), models(EXECUTOR)
+    check("planner runs on sonnet, and opus when the call asks", "sonnet" in "".join(planner[:1]) and any("opus" in m for m in planner),
+          f"{planner}")
+    check("executor runs on haiku", bool(executor) and all("haiku" in m for m in executor), f"{executor}")
+    check("planner has no way to edit", bool(planner) and not any(
+        name in json.dumps(b.get("tools", [])) for b in bodies if PLANNER in system_text(b) for name in ('"Edit"', '"Write"', '"Bash"')))
+    stopped = any("needs your explicit decision" in r for r in tool_results(bodies))
+    check("executor edits a file but cannot commit", (sandbox.repo / "app.txt").read_text() == "hello, plan\n"
+          and stopped and commit_count(sandbox.repo) == before)
 
 
 def main():
@@ -235,7 +288,8 @@ def main():
         check("global rules in the system prompt", RULES in system)
         check("saved state in the system prompt", STATE_MARK in system)
         check("workflows stay out of the skill listing (zero context cost)",
-              "dev-brain:debugging" in everything and "dev-brain:handoff" not in everything)
+              "dev-brain:debugging" in everything
+              and not any(re.search(rf"dev-brain:{name}(?![\w-])", everything) for name in HIDDEN))
         for name, marker in WORKFLOWS.items():
             bodies = sandbox.run(f"/dev-brain:{name}", [{"text": "done"}])
             check(f"/dev-brain:{name} expands the workflow", marker in json.dumps(bodies))
@@ -277,6 +331,9 @@ def main():
         bodies = sandbox.run("hello", [{"text": "done"}])
         system = system_text(bodies[0]) if bodies else ""
         check("oversized state becomes a notice", NOTICE in system and "stale line" not in system)
+
+        sandbox.write_state(STATE)
+        check_plan_exec(sandbox)
 
         binary = shutil.which(os.environ.get("OPENCODE") or "opencode")
         if binary:
