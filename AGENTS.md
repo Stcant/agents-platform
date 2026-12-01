@@ -6,11 +6,11 @@ Its primary goal is readable, maintainable code across languages and frameworks.
 ## What belongs where
 
 - `core/AGENTS.md` — the global rules, injected into every session by the `SessionStart` hook. Keep it short: only instructions that change default behavior.
-- `core/skills/` — Agent Skills. User-invoked workflows (`start`, `resume`, `handoff`, `impact`, `learn`, `review`) set `disable-model-invocation: true`, so they cost no context until invoked; `debugging`, `engineering-risk`, `review-feedback` are loaded by the model when relevant.
-- `core/agents/reviewer.md` — the read-only reviewer; its `tools` line is the enforcement.
+- `core/skills/` — Agent Skills. User-invoked workflows (`start`, `resume`, `handoff`, `impact`, `learn`, `review`, `plan-exec`) set `disable-model-invocation: true`, so they cost no context until invoked; `debugging`, `engineering-risk`, `review-feedback` are loaded by the model when relevant.
+- `core/agents/` — `reviewer` and `planner` are read-only and `executor` edits but never commits; each file's `tools` line is the enforcement and its `model` line the cost choice (planner Sonnet, executor Haiku). Each agent's description is paid in every session: keep it one sentence.
 - `core/hooks/hooks.json` + `core/bin/dev-brain-context` — inject rules and the project state (3000-character budget).
 - `core/bin/dev-brain-guard` — `PreToolUse` hook that answers "ask" for git commands changing history, branches or the remote; keep its list in sync with the Authorization rules in `core/AGENTS.md`.
-- `adapters/opencode/index.ts` — OpenCode has no plugin marketplace, so this one file runs `dev-brain-context` and `dev-brain-guard`, registers `core/skills` and builds the reviewer from `core/agents/reviewer.md`. It holds no rule of its own: change the rule in `core/`, not here. Its one extra line of policy is the reviewer's denial of redirections, which OpenCode's shell matcher does not parse.
+- `adapters/opencode/index.ts` — OpenCode has no plugin marketplace, so this one file runs `dev-brain-context` and `dev-brain-guard`, registers `core/skills` and builds every agent in `core/agents/*.md` (prompt and `tools`; `model` and `maxTurns` have no OpenCode equivalent). It holds no rule of its own: change the rule in `core/`, not here. Its one extra line of policy is the denial of redirections for agents whose shell is limited to named commands (the reviewer), which OpenCode's shell matcher does not parse.
 - `core/.claude-plugin/plugin.json` — bump `version` on every change so installed copies refresh. `.claude-plugin/marketplace.json` at the root lists the plugin.
 - `evals/` — scenarios, measured results, and `offline/check.py` with `offline/mock_model.py`, a zero-token check against the real Claude Code and OpenCode binaries. The OpenCode TUI cannot run here; only the maintainer's own trial covers it.
 

@@ -2,7 +2,8 @@
 //   - rules + saved state: runs core/bin/dev-brain-context for the main session
 //   - git guard: runs core/bin/dev-brain-guard on every shell command
 //   - skills: registers core/skills (workflows are not offered to the model)
-//   - reviewer: built from core/agents/reviewer.md (prompt and read-only tool list)
+//   - agents: built from core/agents/*.md (prompt and tool list; `model` and `maxTurns` have no OpenCode
+//     equivalent, so the agent uses the session's model unless opencode.json sets one)
 // Install: add this directory to `plugins` in opencode.json (see README).
 import type { Plugin } from "@opencode/plugin"
 import { execFileSync } from "node:child_process"
@@ -33,14 +34,17 @@ type Rule = { action: string; resource: string; effect: "allow" | "deny" | "ask"
 
 function permissionsFor(tools: string, base: Rule[]): Rule[] {
   const allow = (action: string, resource = "*"): Rule => ({ action, resource, effect: "allow" })
-  const names: Record<string, string> = { Read: "read", Grep: "grep", Glob: "glob" }
-  const rules = tools.split(/,\s*(?![^()]*\))/).flatMap((tool) => {
-    const bash = tool.trim().match(/^Bash\((.+?):\*\)$/)
+  const names: Record<string, string> = { Read: "read", Grep: "grep", Glob: "glob", Edit: "edit", Write: "edit", Bash: "shell" }
+  const list = tools.split(/,\s*(?![^()]*\))/).map((tool) => tool.trim())
+  const rules = list.flatMap((tool) => {
+    const bash = tool.match(/^Bash\((.+?):\*\)$/)
     if (bash) return [allow("shell", `${bash[1]} *`)]
-    return names[tool.trim()] ? [allow(names[tool.trim()])] : []
+    return names[tool] ? [allow(names[tool])] : []
   })
-  // The shell matcher checks each chained command but not redirections, so those are denied by name.
-  const writes = ["* --output*", "*>*"].map((resource): Rule => ({ action: "shell", resource, effect: "deny" }))
+  // With the shell limited to named commands, the matcher checks each chained command but not
+  // redirections, so those are denied by name. An agent with the whole shell, or none, needs no such rule.
+  const limitedShell = list.some((tool) => tool.startsWith("Bash(")) && !list.includes("Bash")
+  const writes = limitedShell ? ["* --output*", "*>*"].map((resource): Rule => ({ action: "shell", resource, effect: "deny" })) : []
   return [{ action: "*", resource: "*", effect: "deny" }, ...rules, ...base.filter((rule) => rule.effect === "ask"), ...writes]
 }
 
@@ -107,13 +111,15 @@ const plugin: Plugin.Plugin = {
     })
 
     await ctx.agent.transform((editor) => {
-      const { meta, body } = readMarkdown(join(CORE, "agents", "reviewer.md"))
-      editor.update(meta.name, (agent) => {
-        agent.mode = "subagent"
-        agent.description = meta.description
-        agent.system = body
-        agent.permissions = permissionsFor(meta.tools, agent.permissions)
-      })
+      for (const file of readdirSync(join(CORE, "agents"))) {
+        const { meta, body } = readMarkdown(join(CORE, "agents", file))
+        editor.update(meta.name, (agent) => {
+          agent.mode = "subagent"
+          agent.description = meta.description
+          agent.system = body
+          agent.permissions = permissionsFor(meta.tools, agent.permissions)
+        })
+      }
     })
   },
 }

@@ -1,6 +1,6 @@
 # dev-brain — Manuale d'uso
 
-> Manuale utente in italiano; il resto del kit è in inglese. Versione 2026-11-23, plugin 2.4.0, provato su Claude Code 2.1.325 e OpenCode 2.3.2. Indipendente dal provider del modello.
+> Manuale utente in italiano; il resto del kit è in inglese. Versione 2026-12-01, plugin 2.5.0, provato su Claude Code 2.1.325 e OpenCode 2.3.2. Indipendente dal provider del modello.
 
 ## Avvio rapido
 
@@ -25,9 +25,9 @@ Un plugin per Claude Code, con un adattatore per OpenCode (sezione 12). Fa tre c
 
 1. **Regole globali** in ogni sessione: soluzione più semplice e completa, idiomi del progetto, una sola fonte per ogni regola di business, errori mai nascosti, niente commit senza la tua decisione, controlli riportati come PASS / FAIL / NOT RUN.
 2. **Continuità**: lo stato del progetto (`.dev-brain/STATE.md`) arriva in ogni sessione, anche dopo `/clear` e dopo la compattazione.
-3. **Workflow e reviewer**: procedure ripetibili per adottare una repo, riprendere, chiudere, analizzare l'impatto, capire un flusso e fare review in sola lettura.
+3. **Workflow e subagenti**: procedure ripetibili per adottare una repo, riprendere, chiudere, analizzare l'impatto, capire un flusso, fare review in sola lettura e pianificare con un modello e far eseguire a uno più economico.
 
-Non decide quando committare, non sostituisce test né la tua revisione, e non garantisce che il modello segua le regole: le regole sono contesto. Imposti davvero dallo strumento sono tre vincoli: nessun commit senza di te, il reviewer in sola lettura e il budget dello stato.
+Non decide quando committare, non sostituisce test né la tua revisione, e non garantisce che il modello segua le regole: le regole sono contesto. Imposti davvero dallo strumento sono quattro vincoli: nessun commit senza di te, reviewer e planner in sola lettura e il budget dello stato.
 
 ---
 
@@ -92,8 +92,11 @@ Si invocano con `/dev-brain:<nome>`. Il testo dopo il nome è l'argomento. Non c
 | `impact <modifica>` | Prima di toccare codice condiviso: consumatori, contratti, test, incognite (OBSERVED / INFERRED / UNKNOWN) | No |
 | `learn <area>` | Capire un flusso o uno stack: catena reale di file e simboli, ordine di lettura | No |
 | `review [scope]` | Prima di committare: delega al reviewer tutte le modifiche non committate | No |
+| `plan-exec <compito>` | Modifica non banale: il planner (Sonnet, sola lettura) propone i passi, tu approvi, poi l'executor (Haiku) fa i passi meccanici | Codice, solo dopo il tuo ok |
 
-**Pianificazione:** usa il **plan mode** nativo (Shift+Tab). È in sola lettura per costruzione, cosa che un workflow scritto come prompt non può garantire. Per questo il workflow `plan` è stato rimosso.
+**Pianificazione:** per solo pianificare usa il **plan mode** nativo (Shift+Tab): è in sola lettura per costruzione. Il vecchio workflow `plan` era un prompt e non poteva garantirlo, per questo è stato rimosso; `plan-exec` è diverso perché la sola lettura del planner è imposta dalla sua riga `tools` (Read, Grep, Glob), non dal testo.
+
+**`plan-exec`** serve quando vuoi anche che il modello economico esegua i passi meccanici. Flusso: 1) il planner legge il codice e restituisce un piano numerato; ogni passo è `[MECHANICAL]` (modifica già specificata) o `[LOGIC]` (serve una decisione); 2) **ti fermi e approvi**: finché non lo fai non si scrive nulla; 3) ogni passo `[MECHANICAL]` va a una chiamata dell'executor con solo quel passo e i suoi file, ogni `[LOGIC]` lo fa la sessione principale; 4) i comandi di accettazione li esegue la sessione principale e riporta PASS / FAIL / NOT RUN; non committa. Si ferma al primo passo fallito. Per un piano più profondo scrivi `plan-exec deep <compito>`: la chiamata al planner passa `opus` come modello. Costo: circa 75 token per sessione per le descrizioni dei due subagenti, il workflow non costa nulla finché non lo invochi. Con piano Pro Opus consuma i limiti più in fretta: usa `deep` solo quando serve.
 
 **`resume`** esegue un controllo registrato solo se è veloce e in sola lettura. Riporta come `NOT RUN` ciò che installa, scarica o compila (`npm install`, `uv sync`, `cargo test`…).
 
@@ -116,11 +119,19 @@ Se rispondi sì, il commit avviene: la decisione resta tua, ed è il punto. Su O
 
 ---
 
-## 6. Il reviewer
+## 6. I subagenti
+
+### Reviewer
 
 Subagente `dev-brain:reviewer`, in sola lettura **imposta**. Può usare Read, Grep, Glob e `git diff/log/show/status`; ogni comando che crea, modifica o cancella file chiede la tua approvazione. Rispondi no.
 
 Riporta difetti di correttezza, sicurezza, integrità dei dati o requisiti, separati dai problemi concreti di manutenibilità. Per ogni finding: `file:line`, trigger o scenario, impatto, correzione minima, confidenza. Niente preferenze cosmetiche. Non esegue test o build: li riporta come `NOT RUN`.
+
+### Planner ed executor
+
+- `dev-brain:planner`: modello Sonnet, `effort: high`, strumenti Read, Grep, Glob. **Non può modificare nulla**: la riga `tools` lo impone. Restituisce obiettivo, passi tipizzati, comandi di accettazione, rischi e domande. Se il compito è troppo ambiguo restituisce le domande invece di indovinare.
+- `dev-brain:executor`: modello Haiku, al massimo 15 turni, strumenti Read, Edit, Write, Grep, Glob, Bash. Esegue **un** passo `[MECHANICAL]` alla volta, non committa e non cambia branch: la guardia git vale anche per lui (provato: il commit chiede la tua decisione). Se il passo è ambiguo si ferma e restituisce la domanda.
+- Ordine con cui Claude Code sceglie il modello di un subagente: parametro della singola chiamata, poi `model` del file, poi `CLAUDE_CODE_SUBAGENT_MODEL`, poi il modello principale. Se imposti `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` la divisione planner/executor si annulla.
 
 ---
 
@@ -187,6 +198,7 @@ Il **controllo offline** installa il plugin in una home temporanea e sostituisce
 - avviso per lo stato troppo lungo;
 - workflow che si espandono e restano fuori dall'elenco delle skill;
 - reviewer che legge il diff ma non scrive;
+- planner su Sonnet (Opus se la chiamata lo chiede) senza strumenti di scrittura, executor su Haiku che modifica un file ma non può committare;
 - commit e push che chiedono conferma anche con git permesso nelle impostazioni.
 
 Se trova `opencode` nel PATH (o nella variabile `OPENCODE`, che in quel caso lo rende obbligatorio) ripete su di esso gli stessi controlli attraverso l'adattatore, più uno: regole e stato non devono arrivare al subagente.
@@ -217,6 +229,7 @@ Non valuta la qualità delle risposte. Su GitHub Actions gira a ogni pull reques
 - L'effetto delle regole sulla qualità del codice **non è misurato** con un modello reale: le prove esistenti sono poche e sintetiche (`evals/results.md`). È il prossimo lavoro da fare.
 - Il controllo offline verifica cosa il kit invia e permette, non le risposte.
 - Il reviewer chiede approvazione per le scritture: se approvi, scrive.
+- `plan-exec`: la divisione dei modelli è provata con il modello finto (quale `model` parte nelle richieste), non il vantaggio con un modello vero, né il flusso interattivo completo (piano, tuo ok, esecuzione) in una sessione reale: NOT RUN. Un piano di Sonnet può essere sbagliato e Haiku può fraintendere un passo: per questo l'approvazione è tua e l'accettazione la esegue la sessione principale.
 - Le regole costano circa 1200 token per sessione; se rendano non è ancora dimostrato.
 - OpenCode è provato con il modello finto e con `opencode run`; il TUI qui non si può eseguire: lo ha provato il manutentore a mano (`@start` e richiesta di conferma sul commit), senza registrare la versione (sezione 12).
 
@@ -224,7 +237,7 @@ Non valuta la qualità delle risposte. Su GitHub Actions gira a ogni pull reques
 
 ## 12. OpenCode
 
-OpenCode non ha un marketplace di plugin: un solo file, `adapters/opencode/index.ts`, lo collega allo stesso `core/`. Lancia gli script `dev-brain-context` e `dev-brain-guard` del plugin e costruisce il reviewer da `core/agents/reviewer.md`: nessuna regola è copiata. Provato con il programma reale contro il modello finto, non con un modello vero.
+OpenCode non ha un marketplace di plugin: un solo file, `adapters/opencode/index.ts`, lo collega allo stesso `core/`. Lancia gli script `dev-brain-context` e `dev-brain-guard` del plugin e costruisce i subagenti da `core/agents/*.md`: nessuna regola è copiata. Provato con il programma reale contro il modello finto, non con un modello vero.
 
 **Installazione**
 
@@ -238,7 +251,8 @@ Poi in `~/.config/opencode/opencode.json` (o nell'`opencode.json` di un progetto
 { "plugins": ["/percorso/agents-platform/adapters/opencode"] }
 ```
 
-- **Verifica:** `opencode debug agents` deve elencare `reviewer`.
+- **Verifica:** `opencode debug agents` deve elencare `reviewer`, `planner` e `executor`.
+- **Modelli per agente:** su OpenCode i subagenti usano il modello della sessione (`model` e `maxTurns` non hanno equivalente). Per mantenere la divisione, in `opencode.json`: `{ "agents": { "planner": { "model": "<provider>/<modello-forte>" }, "executor": { "model": "<provider>/<modello-economico>" } } }`.
 - **Aggiornamento:** `git -C /percorso/agents-platform pull`, poi riavvia OpenCode; se `opencode service status` mostra un server in background attivo, riavvia anche quello con `opencode service restart` (qui ogni nuovo `opencode run` rileggeva i file modificati, ma un server rimasto acceso a lungo NON è stato provato).
 - **Rimozione:** togli la voce da `plugins`.
 
@@ -249,6 +263,7 @@ Poi in `~/.config/opencode/opencode.json` (o nell'`opencode.json` di un progetto
 | Costo di contesto dei workflow | nullo | nullo: non compaiono nell'elenco delle skill |
 | Commit, push, cambio di branch | chiede conferma | chiede conferma (provato nel TUI dal manutentore, versione non registrata); `opencode run` non può chiedere e rifiuta; `opencode run --auto` approva |
 | Reviewer | sola lettura, legge il diff con git | sola lettura, legge il diff con git; redirezioni e `--output` sono negati per nome perché il filtro dei comandi di OpenCode non le interpreta |
+| Planner ed executor | `model` e `maxTurns` dal file: Sonnet, Haiku, 15 turni | strumenti dal file; il planner non ha nemmeno lo strumento shell; modello della sessione salvo `agents.<id>.model` |
 
 **`--auto` annulla la guardia.** `opencode run --auto` approva ogni richiesta, comprese quelle di dev-brain: usalo solo dove accetti commit e push senza controllo.
 

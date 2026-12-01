@@ -5,9 +5,9 @@ A Claude Code plugin, with an adapter for OpenCode, that steers ordinary coding 
 It provides:
 - global engineering rules, injected into every session;
 - the project's saved state, injected within a 3000-character budget;
-- user-invoked workflows: `start`, `resume`, `handoff`, `impact`, `learn`, `review` (no context cost until invoked);
+- user-invoked workflows: `start`, `resume`, `handoff`, `impact`, `learn`, `review`, `plan-exec` (no context cost until invoked);
 - three skills the model loads when relevant: `debugging`, `engineering-risk`, `review-feedback`;
-- a read-only reviewer subagent;
+- three subagents: a read-only `reviewer`, a read-only `planner` (Sonnet) and an `executor` (Haiku) for mechanical steps of an approved plan;
 - a guard that makes the agent ask you before any commit, push or destructive git command.
 
 > Manuale utente in italiano: [MANUALE.md](MANUALE.md).
@@ -23,7 +23,7 @@ Requires `python3` and `git`. Update with `claude plugin marketplace update dev-
 
 ## OpenCode
 
-OpenCode has no plugin marketplace, so one file, `adapters/opencode/index.ts`, connects it to the same `core/`: it runs the plugin's own `dev-brain-context` and `dev-brain-guard` scripts and builds the reviewer from `core/agents/reviewer.md`. No rule is copied. Checked with the real binary against a mock model (`python3 evals/offline/check.py`), not with a real model.
+OpenCode has no plugin marketplace, so one file, `adapters/opencode/index.ts`, connects it to the same `core/`: it runs the plugin's own `dev-brain-context` and `dev-brain-guard` scripts and builds the subagents from `core/agents/*.md`. No rule is copied. Checked with the real binary against a mock model (`python3 evals/offline/check.py`), not with a real model.
 
 ```bash
 git clone https://github.com/Stcant/agents-platform /path/to/agents-platform
@@ -35,7 +35,13 @@ Then add the adapter to `plugins` in `~/.config/opencode/opencode.json` (or in a
 { "plugins": ["/path/to/agents-platform/adapters/opencode"] }
 ```
 
-Requires `python3` and `git`; without `python3` the adapter asks before every shell command. Update with `git -C /path/to/agents-platform pull`, then start OpenCode again; if `opencode service status` shows a running background server, `opencode service restart` it too (each new `opencode run` re-read the edited files here, but a long-running server was NOT RUN). Remove by deleting the entry. Check the install with `opencode debug agents`: it must list `reviewer`.
+Requires `python3` and `git`; without `python3` the adapter asks before every shell command. Update with `git -C /path/to/agents-platform pull`, then start OpenCode again; if `opencode service status` shows a running background server, `opencode service restart` it too (each new `opencode run` re-read the edited files here, but a long-running server was NOT RUN). Remove by deleting the entry. Check the install with `opencode debug agents`: it must list `reviewer`, `planner` and `executor`.
+
+OpenCode agents use the session's model. To keep the planner/executor split there, set a model per agent in the same `opencode.json` (the override was seen reaching the planner's requests; `<provider>/<model>` are your own ids):
+
+```json
+{ "agents": { "planner": { "model": "<provider>/<stronger-model>" }, "executor": { "model": "<provider>/<cheaper-model>" } } }
+```
 
 | | Claude Code | OpenCode |
 | --- | --- | --- |
@@ -44,6 +50,7 @@ Requires `python3` and `git`; without `python3` the adapter asks before every sh
 | Workflows cost no context | yes | yes: not in the skill listing |
 | Commit, push, branch change | asks you | asks you (seen in the TUI on the maintainer's machine, version not recorded); `opencode run` cannot ask and refuses; `opencode run --auto` approves it |
 | Reviewer | read-only, reads the diff with git | read-only, reads the diff with git; redirections and `--output` are denied by name because OpenCode's shell matcher does not parse them |
+| Planner (read-only) and executor | `model` and `maxTurns` from the agent file: Sonnet, Haiku, 15 turns | tools from the agent file; no `model` or `maxTurns` equivalent, so both use the session's model unless `opencode.json` sets one (below) |
 
 Tested versions: OpenCode 2.3.2 here and in CI, and 2.4.0 in CI (the newest release when written), through the V2 plugin API; OpenCode 1.x is NOT RUN. The workflow names below are written for Claude Code (`/dev-brain:<name>`); in OpenCode use the bare name (`@start`).
 
@@ -70,8 +77,9 @@ Ask the agent to implement or fix what you need. The rules already apply; the wo
 | `/dev-brain:impact <change>` | Before editing shared code: callers, contracts, tests, unknowns |
 | `/dev-brain:learn <area>` | Explain a real flow or an unfamiliar stack |
 | `/dev-brain:review [scope]` | Review all uncommitted changes through the read-only reviewer, which reads the diff itself with git |
+| `/dev-brain:plan-exec <task>` | Non-trivial change (several files, refactor, new feature): the read-only planner (Sonnet) returns numbered steps, you approve, then `[MECHANICAL]` steps go one by one to the executor (Haiku) and `[LOGIC]` steps stay in your session. Add `deep` for an Opus plan |
 
-For planning use Claude Code's native plan mode (Shift+Tab): it is read-only by enforcement, which a prompt cannot match.
+For planning only, Claude Code's native plan mode (Shift+Tab) is read-only by enforcement. `plan-exec` is for when you also want the cheaper model to carry out the mechanical steps; the planner's read-only is enforced by its `tools` line, the executor never commits (the git guard applies to it too), and nothing is written until you approve the plan. Cost: about 75 tokens per session for the two agent descriptions; the workflow itself costs nothing until invoked.
 
 | Always active | Used when helpful | Requires your explicit decision |
 | --- | --- | --- |
@@ -81,6 +89,7 @@ For planning use Claude Code's native plan mode (Shift+Tab): it is read-only by 
 
 - **No commit without you: enforced.** A `PreToolUse` hook (on OpenCode, the adapter) answers "ask" for `git commit` (including `--amend`), `push`, `merge`, `rebase`, `cherry-pick`, `revert`, `checkout`/`switch`, history-moving `reset`, `clean -f`, `branch -d/-m/-f`, `stash drop/pop/clear` and tag deletion, even inside chained commands and even when your settings allow git. Read-only git runs normally.
 - **Reviewer read-only: enforced.** Its tool list allows Read, Grep, Glob and `git diff/log/show/status`; any command that creates, changes or removes files needs your approval.
+- **Planner read-only: enforced.** Its tool list is Read, Grep, Glob. The executor can edit but cannot commit or push without asking you.
 - **State budget: enforced.** Over 3000 characters only a notice is injected, telling the model to read the file and suggest `handoff`.
 - **Everything else is instructed:** rules guide the model; they do not guarantee good code.
 
@@ -90,7 +99,7 @@ For planning use Claude Code's native plan mode (Shift+Tab): it is read-only by 
 python3 evals/offline/check.py        # CLAUDE / OPENCODE=<binary> if not on PATH
 ```
 
-Installs the plugin into a throwaway home, replaces the model with a local mock that records every request, and checks in about 20 seconds, at zero token cost. Claude Code (required): rules and state reach the session, oversized state becomes a notice, workflows expand and stay out of the skill listing, the reviewer reads the diff but cannot write, and commit and push need you even when your settings allow git. OpenCode (run when found; an explicit `OPENCODE` variable makes it required): the same, through the adapter, plus rules and state staying out of the subagent. GitHub Actions runs it on every pull request (`.github/workflows/offline-check.yml`, Claude Code 2.1.325 and OpenCode 2.3.2, no secrets); pushes to `main`, a weekly run and manual runs also test the newest releases. It does not judge model behavior; `evals/scenarios/` describes the real-model scenarios and `evals/results.md` records decisions and evidence.
+Installs the plugin into a throwaway home, replaces the model with a local mock that records every request, and checks in about 20 seconds, at zero token cost. Claude Code (required): rules and state reach the session, oversized state becomes a notice, workflows expand and stay out of the skill listing, the reviewer reads the diff but cannot write, the planner runs on Sonnet (Opus when the call asks) with no way to edit, the executor runs on Haiku and edits but cannot commit, and commit and push need you even when your settings allow git. OpenCode (run when found; an explicit `OPENCODE` variable makes it required): the same, through the adapter (planner without a shell, executor editing but unable to commit), plus rules and state staying out of the subagent. GitHub Actions runs it on every pull request (`.github/workflows/offline-check.yml`, Claude Code 2.1.325 and OpenCode 2.3.2, no secrets); pushes to `main`, a weekly run and manual runs also test the newest releases. It does not judge model behavior; `evals/scenarios/` describes the real-model scenarios and `evals/results.md` records decisions and evidence.
 
 ## Layout
 
