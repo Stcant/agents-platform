@@ -90,7 +90,7 @@ For planning only, Claude Code's native plan mode (Shift+Tab) is read-only by en
 - **No commit without you: enforced.** A `PreToolUse` hook (on OpenCode, the adapter) answers "ask" for `git commit` (including `--amend`), `push`, `merge`, `rebase`, `cherry-pick`, `revert`, `checkout`/`switch`, history-moving `reset`, `clean -f`, `branch -d/-m/-f`, `stash drop/pop/clear` and tag deletion, even inside chained commands and even when your settings allow git. Read-only git runs normally.
 - **Reviewer read-only: enforced.** Its tool list allows Read, Grep, Glob and `git diff/log/show/status`; any command that creates, changes or removes files needs your approval.
 - **Planner read-only: enforced.** Its tool list is Read, Grep, Glob. The executor can edit but cannot commit or push without asking you.
-- **State budget: enforced.** Over 3000 characters only a notice is injected, telling the model to read the file and suggest `handoff`.
+- **State budget: enforced.** Over 3000 characters only a notice is injected: it tells the model to read the file and suggest `handoff`, not to rewrite the state on its own.
 - **Everything else is instructed:** rules guide the model; they do not guarantee good code.
 
 ## Evaluation
