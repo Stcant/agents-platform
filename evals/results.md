@@ -6,6 +6,16 @@ A log of decisions and the evidence behind them, newest first. Full run details 
 
 Not measured. Real-model evidence so far: one model per scenario, one run, small synthetic Python fixtures; the no-kit baseline already solved every task. The one measured gain is the review policy (below). Next: the same real tasks with and without the plugin, same model; compare tokens per task, fix iterations, review findings, time to resume after a break. Keep what moves the numbers.
 
+## 2026-12-02 — over-budget state notice must not trigger a silent rewrite, plugin 2.5.1
+
+Observed failure (user, on long projects): when `.dev-brain/STATE.md` was over the 3000-character budget, the model read the notice as license to rewrite the state itself, without reading the file first and without showing the user. Two risks: the state is not in context when over budget, so a from-memory rewrite can drop the `Next` section or invent; and it skips the human checkpoint that `handoff` is meant to be.
+
+Cause: the notice said "Read it ... and suggest /dev-brain:handoff to compact it." The model collapsed "suggest handoff to compact" into "compact it now". Smallest change: the notice now says "Do not rewrite the state yourself: tell the user it is over budget and let them run /dev-brain:handoff to compact it." Prompt-only, consistent with the kit's line between enforced and instructed; a STATE.md write is not guarded and `handoff` legitimately writes it, so the fix is wording, not a new guard.
+
+Not changed: `MAX_STATE_CHARS` stays 3000. The budget is a fixed per-session cost paid in every project, and the state is a checkpoint, not a log: `handoff` compacts to its caps (max 5 Done, 3 Next), which do not grow with project length. Frequent firing on long projects is the symptom of the silent rewrites not compacting to those caps, not of the number. Raise the budget only with evidence that a disciplined `handoff` output still exceeds it (`wc -c .dev-brain/STATE.md` after a real handoff); NOT RUN here (the overflowing states are on the user's machine).
+
+Evidence: `python3 evals/offline/check.py` ALL PASS, 27 checks, on Claude Code 2.1.325 and OpenCode 2.3.2. The two oversized-state checks now also assert the notice contains "Do not rewrite the state yourself" (they failed against the old wording, confirming the assertion bites).
+
 ## 2026-12-01 — planner and executor agents and the `plan-exec` workflow, plugin 2.5.0
 
 The user asked for planning with one model and execution with another (from a saved chat on the topic), on a Claude Pro plan. Built on request, not from an observed failure. Added: `core/agents/planner.md` (Sonnet, `effort: high`, tools Read, Grep, Glob), `core/agents/executor.md` (Haiku, `maxTurns: 15`, tools Read, Edit, Write, Grep, Glob, Bash) and the workflow `core/skills/plan-exec` (`disable-model-invocation: true`). The workflow asks the planner for typed steps (`[MECHANICAL]` or `[LOGIC]`), stops for the user's approval, sends each mechanical step to one executor call, does the logic steps in the main session and runs the acceptance commands itself.

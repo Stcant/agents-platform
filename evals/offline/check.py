@@ -37,6 +37,7 @@ KIT = Path(__file__).resolve().parents[2]
 RULES = "Personal engineering rules"           # first line of core/AGENTS.md
 STATE_MARK = "Saved project state. Treat it"   # header of the injected state block
 NOTICE = "over the 3000-character budget"
+NO_REWRITE = "Do not rewrite the state yourself"  # the notice must not have the model compact on its own
 WORKFLOWS = {
     "start": "Adopt the current repository into the dev-brain harness",
     "resume": "Reconcile the saved state with reality",
@@ -223,7 +224,8 @@ def check_opencode(opencode, mock):
         (repo / ".dev-brain" / "STATE.md").write_text(STATE + "- stale line\n" * 300)
         bodies = run("hello", [{"text": "done"}])
         system = system_text(bodies[0]) if bodies else ""
-        check("opencode: oversized state becomes a notice", NOTICE in system and "stale line" not in system)
+        check("opencode: oversized state becomes a notice (model told not to rewrite it)",
+              NOTICE in system and NO_REWRITE in system and "stale line" not in system)
 
         # Planner: reads, cannot run a shell command. Executor: edits, but the guard still stops a commit.
         call = lambda name, marker: {"tool": "subagent", "args": {"agent": name, "description": name, "prompt": "Go."},
@@ -330,7 +332,8 @@ def main():
         sandbox.write_state(STATE + "- stale line\n" * 300)
         bodies = sandbox.run("hello", [{"text": "done"}])
         system = system_text(bodies[0]) if bodies else ""
-        check("oversized state becomes a notice", NOTICE in system and "stale line" not in system)
+        check("oversized state becomes a notice (model told not to rewrite it)",
+           NOTICE in system and NO_REWRITE in system and "stale line" not in system)
 
         sandbox.write_state(STATE)
         check_plan_exec(sandbox)
