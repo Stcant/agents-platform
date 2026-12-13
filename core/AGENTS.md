@@ -16,6 +16,7 @@ Precedence: correctness > security/data integrity > project compatibility > main
 - Keep business rules and invariants in one place when they represent the same knowledge. Do not merge unrelated concepts merely because their code looks alike; prefer small duplication to a generic helper full of flags.
 - Preserve contracts and distinguish missing, empty, zero and failure. Validate at external boundaries; propagate actionable errors rather than swallowing them or silently returning success.
 - Before delivery, inspect the complete changed code and new files for unnecessary complexity, duplicated rules, misleading names, hidden effects and leftover debug code. Simplify within scope; do not turn this into an unrelated refactor or an automatic walkthrough.
+- Files the result depends on (code, tests, configs, scripts the user will rerun) go in the repository. Scratchpad and temp directories are for throwaway probes only; if anything there matters to the result, move it into the repo or say so in the report.
 
 ## Authorization
 - Reading or adopting a repository authorizes no changes. Propose refactors, new dependencies and architecture changes first.

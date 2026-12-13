@@ -6,6 +6,16 @@ A log of decisions and the evidence behind them, newest first. Full run details 
 
 Not measured. Real-model evidence so far: one model per scenario, one run, small synthetic Python fixtures; the no-kit baseline already solved every task. The one measured gain is the review policy (below). Next: the same real tasks with and without the plugin, same model; compare tokens per task, fix iterations, review findings, time to resume after a break. Keep what moves the numbers.
 
+## 2026-12-13 — deliverables stay in the repository, plugin 2.5.2
+
+Observed (user, repeatedly): the agent sometimes left work the result depended on in the scratchpad or `/tmp`. Claude Code tells the agent to use its scratchpad for temporary files, which is right for throwaway probes, but there was no rule for files the result depends on. Outside the repository they are not versioned, `review` cannot see them (the reviewer reads the repository with git), and the scratchpad is cleared with the session.
+
+Change: one line in `core/AGENTS.md` (Code design): files the result depends on (code, tests, configs, scripts the user will rerun) go in the repository; scratchpad and temp only for throwaway probes; anything there that matters is moved into the repo or named in the report. MANUALE documents what `review` sees (no scope: uncommitted and untracked files; a range such as `main...HEAD`: commits; never scratchpad, `/tmp` or ignored files) and the two-terminal use the user described: review the diff with a range instead of having the second session read the first one's chat.
+
+Evidence: `python3 evals/offline/check.py` ALL PASS on Claude Code 2.1.325 and OpenCode 2.3.2 (the rules, this line included, reach the session). Cost: rules 4778 -> 5033 characters, about 65 tokens per session.
+
+Limits: instructed, not enforced: nothing blocks a write to `/tmp`. Whether the model follows it is NOT RUN; the user will see it in use.
+
 ## 2026-12-02 — over-budget state notice must not trigger a silent rewrite, plugin 2.5.1
 
 Observed failure (user, on long projects): when `.dev-brain/STATE.md` was over the 3000-character budget, the model read the notice as license to rewrite the state itself, without reading the file first and without showing the user. Two risks: the state is not in context when over budget, so a from-memory rewrite can drop the `Next` section or invent; and it skips the human checkpoint that `handoff` is meant to be.
