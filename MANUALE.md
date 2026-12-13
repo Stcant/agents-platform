@@ -1,6 +1,6 @@
 # dev-brain — Manuale d'uso
 
-> Manuale utente in italiano; il resto del kit è in inglese. Versione 2026-12-01, plugin 2.5.0, provato su Claude Code 2.1.325 e OpenCode 2.3.2. Indipendente dal provider del modello.
+> Manuale utente in italiano; il resto del kit è in inglese. Versione 2026-12-13, plugin 2.5.2, provato su Claude Code 2.1.325 e OpenCode 2.3.2. Indipendente dal provider del modello.
 
 ## Avvio rapido
 
@@ -23,7 +23,7 @@ Da lì: `resume` a inizio sessione → lavoro → `review` → `handoff` a fine 
 
 Un plugin per Claude Code, con un adattatore per OpenCode (sezione 12). Fa tre cose:
 
-1. **Regole globali** in ogni sessione: soluzione più semplice e completa, idiomi del progetto, una sola fonte per ogni regola di business, errori mai nascosti, niente commit senza la tua decisione, controlli riportati come PASS / FAIL / NOT RUN.
+1. **Regole globali** in ogni sessione: soluzione più semplice e completa, idiomi del progetto, una sola fonte per ogni regola di business, errori mai nascosti, tutto ciò da cui dipende il risultato dentro la repo (scratchpad e `/tmp` solo per prove usa e getta), niente commit senza la tua decisione, controlli riportati come PASS / FAIL / NOT RUN.
 2. **Continuità**: lo stato del progetto (`.dev-brain/STATE.md`) arriva in ogni sessione, anche dopo `/clear` e dopo la compattazione.
 3. **Workflow e subagenti**: procedure ripetibili per adottare una repo, riprendere, chiudere, analizzare l'impatto, capire un flusso, fare review in sola lettura e pianificare con un modello e far eseguire a uno più economico.
 
@@ -101,6 +101,10 @@ Si invocano con `/dev-brain:<nome>`. Il testo dopo il nome è l'argomento. Non c
 **`resume`** esegue un controllo registrato solo se è veloce e in sola lettura. Riporta come `NOT RUN` ciò che installa, scarica o compila (`npm install`, `uv sync`, `cargo test`…).
 
 **`review`** passa al reviewer solo nomi e conteggi dei file: il diff lo legge lui con git. Prima il diff si pagava tre volte. Su un diff di 5,9 KB il messaggio è sceso da 7005 a 1101 caratteri. Se lo stato contiene un obiettivo con criteri di accettazione, glieli passa come requisiti da verificare; il reviewer controlla anche che nessun test sia stato cancellato, saltato o indebolito per far passare la modifica.
+
+**Cosa vede `review`:** solo la repo sotto git. Senza scope, le modifiche non committate e i file nuovi; con un range, i commit (`/dev-brain:review main...HEAD` per tutto il branch, `HEAD~1..HEAD` per l'ultimo commit). Scratchpad, `/tmp` e file in `.gitignore` non li vede: per questo le regole chiedono di tenere nella repo tutto ciò da cui dipende il risultato.
+
+**Due terminali:** se lavori in un terminale e rivedi in un altro sulla stessa cartella, nel secondo usa `/dev-brain:review main...HEAD` (o senza scope per le modifiche non committate) invece di fargli leggere la chat del primo: il diff è il codice vero, la chat è il racconto dell'agente.
 
 ---
 
@@ -230,7 +234,7 @@ Non valuta la qualità delle risposte. Su GitHub Actions gira a ogni pull reques
 - Il controllo offline verifica cosa il kit invia e permette, non le risposte.
 - Il reviewer chiede approvazione per le scritture: se approvi, scrive.
 - `plan-exec`: la divisione dei modelli è provata con il modello finto (quale `model` parte nelle richieste), non il vantaggio con un modello vero, né il flusso interattivo completo (piano, tuo ok, esecuzione) in una sessione reale: NOT RUN. Un piano di Sonnet può essere sbagliato e Haiku può fraintendere un passo: per questo l'approvazione è tua e l'accettazione la esegue la sessione principale.
-- Le regole costano circa 1200 token per sessione; se rendano non è ancora dimostrato.
+- Le regole costano circa 1300 token per sessione; se rendano non è ancora dimostrato.
 - OpenCode è provato con il modello finto e con `opencode run`; il TUI qui non si può eseguire: lo ha provato il manutentore a mano (`@start` e richiesta di conferma sul commit), senza registrare la versione (sezione 12).
 
 ---
