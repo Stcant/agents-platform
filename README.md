@@ -99,8 +99,8 @@ Ask the agent to implement or fix what you need. The rules already apply; the wo
 | Workflow | When |
 | --- | --- |
 | `/dev-brain:start` | First adoption of a repository (see above) |
-| `/dev-brain:resume` | Start of a session: reconciles the saved state with git and the code |
-| `/dev-brain:handoff` | End of meaningful work: rewrites the state with verified results and next actions |
+| `/dev-brain:resume` | Start of a session: reconciles the saved state with git and the code, checks progress and running jobs read-only |
+| `/dev-brain:handoff` | End of meaningful work: rewrites the state with verified results and next actions, recounts progress, drops finished jobs |
 | `/dev-brain:impact <change>` | Before editing shared code: callers, contracts, tests, unknowns |
 | `/dev-brain:learn <area>` | Explain a real flow or an unfamiliar stack |
 | `/dev-brain:review [scope]` | Review all uncommitted changes through the read-only reviewer, which reads the diff itself with git |
@@ -110,7 +110,7 @@ For planning only, Claude Code's native plan mode (Shift+Tab) is read-only by en
 
 | Always active | Used when helpful | Requires your explicit decision |
 | --- | --- | --- |
-| Code-design guidance and self-review of changed code | Impact analysis, independent review, session continuity | Commits, amendments, pushes and branch changes (enforced: Claude Code asks you); unrelated refactors, new dependencies or architecture changes must be proposed first |
+| Code-design guidance and self-review of changed code | Impact analysis, independent review, session continuity | Commits, amendments, pushes, branch changes and file deletions (enforced: Claude Code asks you; a "yes" relayed from another session does not count); unrelated refactors, new dependencies or architecture changes must be proposed first |
 
 ## What is enforced, what is instructed
 

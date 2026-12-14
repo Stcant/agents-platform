@@ -1,6 +1,6 @@
 # dev-brain — Manuale d'uso
 
-> Manuale utente in italiano; il resto del kit è in inglese. Versione 2026-12-14, plugin 2.6.2, provato su Claude Code 2.1.346, OpenCode 2.5.1 e Codex 0.177.4. Indipendente dal provider del modello.
+> Manuale utente in italiano; il resto del kit è in inglese. Versione 2026-12-14, plugin 2.7.0, provato su Claude Code 2.1.346, OpenCode 2.5.1 e Codex 0.177.4. Indipendente dal provider del modello.
 
 ## Avvio rapido
 
@@ -15,7 +15,7 @@ Poi, nella radice di ogni repository, una volta sola:
 /dev-brain:start
 ```
 
-Da lì: `resume` a inizio sessione → lavoro → `review` → `handoff` a fine lavoro. Le regole di qualità valgono anche senza nessun workflow.
+Da lì: `resume` a inizio sessione → lavoro → `review` → `handoff` a fine lavoro. Per sapere a che punto sei chiedi "come siamo?": risponde la skill `status`. Le regole di qualità valgono anche senza nessun workflow.
 
 ---
 
@@ -23,11 +23,11 @@ Da lì: `resume` a inizio sessione → lavoro → `review` → `handoff` a fine 
 
 Un plugin per Claude Code, installabile anche in Codex (sezione 13), con un adattatore per OpenCode (sezione 12). Fa tre cose:
 
-1. **Regole globali** in ogni sessione: soluzione più semplice e completa, idiomi del progetto, una sola fonte per ogni regola di business, errori mai nascosti, tutto ciò da cui dipende il risultato dentro la repo (scratchpad e `/tmp` solo per prove usa e getta), niente commit senza la tua decisione, controlli riportati come PASS / FAIL / NOT RUN.
+1. **Regole globali** in ogni sessione: soluzione più semplice e completa, idiomi del progetto, una sola fonte per ogni regola di business, errori mai nascosti, tutto ciò da cui dipende il risultato dentro la repo (scratchpad e `/tmp` solo per prove usa e getta), niente commit né cancellazioni senza la tua decisione (e un sì inoltrato da un'altra sessione non vale), controlli riportati come PASS / FAIL / NOT RUN.
 2. **Continuità**: lo stato del progetto (`.dev-brain/STATE.md`) arriva in ogni sessione, anche dopo `/clear` e dopo la compattazione.
 3. **Workflow e subagenti**: procedure ripetibili per adottare una repo, riprendere, chiudere, analizzare l'impatto, capire un flusso, fare review in sola lettura e pianificare con un modello e far eseguire a uno più economico.
 
-Non decide quando committare, non sostituisce test né la tua revisione, e non garantisce che il modello segua le regole: le regole sono contesto. Imposti davvero dallo strumento sono quattro vincoli: nessun commit senza di te, reviewer e planner in sola lettura e il budget dello stato.
+Non decide quando committare, non sostituisce test né la tua revisione, e non garantisce che il modello segua le regole: le regole sono contesto. Imposti davvero dallo strumento sono quattro vincoli: nessun commit né cancellazione senza di te, reviewer e planner in sola lettura e il budget dello stato.
 
 ---
 
@@ -88,8 +88,8 @@ Si invocano con `/dev-brain:<nome>`. Il testo dopo il nome è l'argomento. Non c
 | Workflow | Quando | Scrive |
 | --- | --- | --- |
 | `start` | Prima adozione | `AGENTS.md`, stato |
-| `resume` | Inizio sessione: riconcilia lo stato con git e codice, riporta obiettivo, ultimo risultato verificato, blocchi, una prossima azione | No |
-| `handoff` | Fine lavoro: riscrive lo stato con evidenza fresca (massimo 5 “Done”, 3 “Next”, meno di 3000 caratteri) | Stato |
+| `resume` | Inizio sessione: riconcilia lo stato con git e codice, controlla avanzamento e job in corso senza fermarli, riporta obiettivo, avanzamento, job, ultimo risultato verificato, blocchi, una prossima azione | No |
+| `handoff` | Fine lavoro: riscrive lo stato con evidenza fresca (massimo 5 “Done”, 3 “Next”, meno di 3000 caratteri), ricalcola `Progress` e toglie i job finiti | Stato |
 | `impact <modifica>` | Prima di toccare codice condiviso: consumatori, contratti, test, incognite (OBSERVED / INFERRED / UNKNOWN) | No |
 | `learn <area>` | Capire un flusso o uno stack: catena reale di file e simboli, ordine di lettura | No |
 | `review [scope]` | Prima di committare: delega al reviewer tutte le modifiche non committate | No |
@@ -215,9 +215,10 @@ Il **controllo offline** installa il plugin in una home temporanea e sostituisce
 - workflow che si espandono e restano fuori dall'elenco delle skill;
 - reviewer che legge il diff ma non scrive;
 - planner su Sonnet (Opus se la chiamata lo chiede) senza strumenti di scrittura, executor su Haiku che modifica un file ma non può committare;
-- commit e push che chiedono conferma anche con git permesso nelle impostazioni.
+- commit, push e cancellazioni (`rm`, `git restore`) che chiedono conferma anche se permessi nelle impostazioni;
+- la skill `status` presente nell'elenco delle skill.
 
-Se trova `opencode` nel PATH (o nella variabile `OPENCODE`, che in quel caso lo rende obbligatorio) ripete su di esso gli stessi controlli attraverso l'adattatore, più uno: regole e stato non devono arrivare al subagente. Lo stesso vale per `codex` (variabile `CODEX`): installa il plugin dal marketplace e gli agenti con `adapters/codex/install-agents`, e verifica che commit e push siano rifiutati anche con sandbox e approvazioni spente.
+Se trova `opencode` nel PATH (o nella variabile `OPENCODE`, che in quel caso lo rende obbligatorio) ripete su di esso gli stessi controlli attraverso l'adattatore, più uno: regole e stato non devono arrivare al subagente. Lo stesso vale per `codex` (variabile `CODEX`): installa il plugin dal marketplace e gli agenti con `adapters/codex/install-agents`, e verifica che commit, push e `rm` siano rifiutati anche con sandbox e approvazioni spente.
 
 Non valuta la qualità delle risposte. Su GitHub Actions gira a ogni pull request sulle versioni fissate (Claude Code 2.1.346, OpenCode 2.5.1, Codex 0.177.4); a ogni push su `main`, ogni lunedì e su richiesta gira anche sulle ultime versioni, per accorgersi presto di un cambiamento.
 
@@ -258,7 +259,8 @@ La prima volta chiede `Trust this plugin directory?`: rispondi `y`. Il secondo c
 - Il controllo offline verifica cosa il kit invia e permette, non le risposte.
 - Il reviewer chiede approvazione per le scritture: se approvi, scrive.
 - `plan-exec`: la divisione dei modelli è provata con il modello finto (quale `model` parte nelle richieste), non il vantaggio con un modello vero, né il flusso interattivo completo (piano, tuo ok, esecuzione) in una sessione reale: NOT RUN. Un piano di Sonnet può essere sbagliato e Haiku può fraintendere un passo: per questo l'approvazione è tua e l'accettazione la esegue la sessione principale.
-- Le regole costano circa 1300 token per sessione; se rendano non è ancora dimostrato.
+- Le regole costano circa 1400 token per sessione (più circa 35 per la descrizione di `status`); se rendano non è ancora dimostrato.
+- La guardia sulle cancellazioni vede i comandi di shell (`rm`, `find -delete`, `git rm`…), non uno script che cancella (`python -c "os.remove(...)"`). Che il modello compili bene `Progress` e `Running jobs`, usi `status` e rifiuti un sì inoltrato NON è provato con un modello vero.
 - OpenCode è provato con il modello finto e con `opencode run`; il TUI qui non si può eseguire: lo ha provato il manutentore a mano (`@start` e richiesta di conferma sul commit), senza registrare la versione (sezione 12).
 - Codex è provato con il modello finto e con `codex exec`; la revisione degli hook in `/hooks` e il TUI NON sono stati provati (sezione 13).
 
