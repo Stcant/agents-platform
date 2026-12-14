@@ -21,7 +21,7 @@ Da lì: `resume` a inizio sessione → lavoro → `review` → `handoff` a fine 
 
 ## 1. Cos'è
 
-Un plugin per Claude Code, con un adattatore per OpenCode (sezione 12). Fa tre cose:
+Un plugin per Claude Code, installabile anche in Codex (sezione 13), con un adattatore per OpenCode (sezione 12). Fa tre cose:
 
 1. **Regole globali** in ogni sessione: soluzione più semplice e completa, idiomi del progetto, una sola fonte per ogni regola di business, errori mai nascosti, tutto ciò da cui dipende il risultato dentro la repo (scratchpad e `/tmp` solo per prove usa e getta), niente commit senza la tua decisione, controlli riportati come PASS / FAIL / NOT RUN.
 2. **Continuità**: lo stato del progetto (`.dev-brain/STATE.md`) arriva in ogni sessione, anche dopo `/clear` e dopo la compattazione.
@@ -33,7 +33,7 @@ Non decide quando committare, non sostituisce test né la tua revisione, e non g
 
 ## 2. Installazione
 
-Prerequisiti: Claude Code (o OpenCode, sezione 12), `python3`, `git`.
+Prerequisiti: Claude Code (o Codex, sezione 13, o OpenCode, sezione 12), `python3`, `git`.
 
 ```bash
 claude plugin marketplace add Stcant/agents-platform
@@ -44,6 +44,7 @@ claude plugin install dev-brain@dev-brain
 - **Sviluppo locale:** `claude plugin marketplace add /percorso/agents-platform`. Il plugin viene letto sul posto: le modifiche valgono dalla sessione successiva.
 - **Disinstallazione:** `claude plugin uninstall dev-brain@dev-brain`. I file nelle repository restano.
 - **OpenCode:** installazione, aggiornamento e rimozione sono nella sezione 12.
+- **Codex:** installazione, aggiornamento e rimozione sono nella sezione 13.
 
 Il plugin non tocca `CLAUDE.md` né le tue impostazioni: regole e stato arrivano da un hook `SessionStart`.
 
@@ -119,7 +120,7 @@ La regola globale vieta commit, push, cambi di branch e comandi git distruttivi 
 
 Vale anche dentro comandi concatenati (`git add -A && git commit …`), con opzioni globali (`git -C dir commit`), e anche se nelle tue impostazioni hai permesso git: la richiesta arriva comunque. I comandi in sola lettura (`status`, `diff`, `log`, `show`, `stash`, `reset <file>`) passano senza chiedere.
 
-Se rispondi sì, il commit avviene: la decisione resta tua, ed è il punto. Su OpenCode la richiesta compare nel TUI (provato nel TUI dal manutentore, versione non registrata) e `opencode run` rifiuta (sezione 12).
+Se rispondi sì, il commit avviene: la decisione resta tua, ed è il punto. Su OpenCode la richiesta compare nel TUI (provato nel TUI dal manutentore, versione non registrata) e `opencode run` rifiuta (sezione 12). Su Codex il comando viene **rifiutato** e l'agente ti mostra il comando da lanciare tu (sezione 13): un hook di Codex non può chiedere conferma.
 
 ---
 
@@ -205,7 +206,7 @@ Il **controllo offline** installa il plugin in una home temporanea e sostituisce
 - planner su Sonnet (Opus se la chiamata lo chiede) senza strumenti di scrittura, executor su Haiku che modifica un file ma non può committare;
 - commit e push che chiedono conferma anche con git permesso nelle impostazioni.
 
-Se trova `opencode` nel PATH (o nella variabile `OPENCODE`, che in quel caso lo rende obbligatorio) ripete su di esso gli stessi controlli attraverso l'adattatore, più uno: regole e stato non devono arrivare al subagente.
+Se trova `opencode` nel PATH (o nella variabile `OPENCODE`, che in quel caso lo rende obbligatorio) ripete su di esso gli stessi controlli attraverso l'adattatore, più uno: regole e stato non devono arrivare al subagente. Lo stesso vale per `codex` (variabile `CODEX`): installa il plugin dal marketplace e gli agenti con `adapters/codex/install-agents`, e verifica che commit e push siano rifiutati anche con sandbox e approvazioni spente.
 
 Non valuta la qualità delle risposte. Su GitHub Actions gira a ogni pull request sulle versioni fissate (Claude Code 2.1.325, OpenCode 2.3.2); a ogni push su `main`, ogni lunedì e su richiesta gira anche sulle ultime versioni, per accorgersi presto di un cambiamento.
 
@@ -225,6 +226,9 @@ Non valuta la qualità delle risposte. Su GitHub Actions gira a ogni pull reques
 | Ho dati sensibili nello stato | Rimuovili subito; non committare |
 | OpenCode: regole e stato non arrivano | Controlla che `plugins` contenga il percorso assoluto di `adapters/opencode`, che `python3` sia installato e che `opencode debug agents` elenchi `reviewer` |
 | OpenCode rifiuta un `git commit` in `opencode run` | È voluto: `run` non può chiedere conferma; esegui il commit tu o usa il TUI |
+| Codex: regole e stato non arrivano | Apri `/hooks` e approva gli hook di dev-brain (anche dopo ogni aggiornamento); controlla che `python3` sia installato |
+| Codex rifiuta un `git commit` | È voluto: Codex non può chiedere conferma da un hook. Se hai deciso tu, lancialo con `!git commit ...` nel prompt di Codex |
+| Codex: `review` o `plan-exec` dicono che il subagente non esiste | Lancia `python3 /percorso/agents-platform/adapters/codex/install-agents` e apri una nuova sessione |
 
 ---
 
@@ -236,6 +240,7 @@ Non valuta la qualità delle risposte. Su GitHub Actions gira a ogni pull reques
 - `plan-exec`: la divisione dei modelli è provata con il modello finto (quale `model` parte nelle richieste), non il vantaggio con un modello vero, né il flusso interattivo completo (piano, tuo ok, esecuzione) in una sessione reale: NOT RUN. Un piano di Sonnet può essere sbagliato e Haiku può fraintendere un passo: per questo l'approvazione è tua e l'accettazione la esegue la sessione principale.
 - Le regole costano circa 1300 token per sessione; se rendano non è ancora dimostrato.
 - OpenCode è provato con il modello finto e con `opencode run`; il TUI qui non si può eseguire: lo ha provato il manutentore a mano (`@start` e richiesta di conferma sul commit), senza registrare la versione (sezione 12).
+- Codex è provato con il modello finto e con `codex exec`; la revisione degli hook in `/hooks` e il TUI NON sono stati provati (sezione 13).
 
 ---
 
@@ -272,3 +277,36 @@ Poi in `~/.config/opencode/opencode.json` (o nell'`opencode.json` di un progetto
 **`--auto` annulla la guardia.** `opencode run --auto` approva ogni richiesta, comprese quelle di dev-brain: usalo solo dove accetti commit e push senza controllo.
 
 Versioni provate: OpenCode 2.3.2 (qui e in CI) e 2.4.0 (in CI, l'ultima al momento della scrittura), con la loro API plugin V2; OpenCode 1.x NON è stato provato. I nomi dei workflow in questo manuale sono quelli di Claude Code (`/dev-brain:<nome>`): su OpenCode usa il nome nudo (`@start`).
+
+---
+
+## 13. Codex
+
+Codex installa lo stesso plugin dallo stesso marketplace: legge `.claude-plugin/marketplace.json`, esegue gli hook di `core/hooks/hooks.json` ed elenca le skill di `core/skills`. Due cose che un plugin Codex non può portare sono aggiunte a parte: un file `agents/openai.yaml` in ogni workflow, che lo tiene fuori dalla portata del modello (Codex ignora `disable-model-invocation`), e lo script `adapters/codex/install-agents`, che scrive i tre agenti come agenti personalizzati di Codex. Provato con il programma reale contro il modello finto, non con un modello vero.
+
+**Installazione**
+
+```bash
+codex plugin marketplace add Stcant/agents-platform
+codex plugin add dev-brain@dev-brain
+git clone https://github.com/Stcant/agents-platform /percorso/agents-platform
+python3 /percorso/agents-platform/adapters/codex/install-agents
+```
+
+Poi avvia Codex e apri `/hooks`: Codex esegue gli hook di un plugin solo dopo che li hai controllati e approvati. Finché non lo fai non arrivano né regole né stato, e la guardia git non c'è. L'approvazione è legata ai file degli hook: dopo un aggiornamento va ripetuta.
+
+- **Agenti in un solo progetto:** `install-agents --project /percorso/progetto` li scrive in `.codex/agents` di quel progetto invece che in `~/.codex/agents`.
+- **Aggiornamento:** `codex plugin marketplace upgrade dev-brain` e `codex plugin add dev-brain@dev-brain` (provato con un marketplace locale), poi `git -C /percorso/agents-platform pull`, di nuovo `install-agents`, e approva di nuovo gli hook in `/hooks`.
+- **Rimozione:** `codex plugin remove dev-brain@dev-brain` e cancella i tre file `.toml` scritti dallo script. Lo script non sovrascrive mai un file che non ha scritto lui.
+
+| | Claude Code | Codex |
+| --- | --- | --- |
+| Regole e stato | ogni sessione | solo sessione principale, non i subagenti |
+| Workflow | `/dev-brain:start` | `$dev-brain:start` nel prompt, oppure `/skills` |
+| Costo di contesto dei workflow | nullo | nullo: non compaiono nell'elenco delle skill |
+| Commit, push, cambio di branch | chiede conferma | **rifiuta** e ti dà il comando da lanciare tu (`!git commit ...`): un hook di Codex non può chiedere, e una risposta "chiedi" lascerebbe passare il comando |
+| Reviewer e planner | sola lettura tramite la riga `tools` | sola lettura tramite la guardia, che legge la stessa riga `tools`. Codex legge i file con la shell, quindi Read, Grep e Glob permettono `cat`, `head`, `tail`, `nl`, `wc`, `rg`, `grep`, `ls`, `find`; redirezioni, sostituzioni, `--output`, `find -exec/-delete` e patch sono rifiutati |
+| Executor | Haiku, 15 turni | modifica e lancia comandi; niente commit |
+| Modelli degli agenti | `model` dal file | il modello della sessione (`model` non ha equivalente in Codex); `effort: high` del planner diventa `model_reasoning_effort` |
+
+Versione provata: Codex 0.177.4, qui e in CI. NON provati: la revisione interattiva in `/hooks` e il TUI. Il controllo usa `codex exec --dangerously-bypass-hook-trust`, con sandbox e approvazioni spente, così solo la guardia può fermare un commit.

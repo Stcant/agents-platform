@@ -15,11 +15,17 @@ adapter in adapters/opencode loads; rules and state reach the main session and n
 subagent, workflows stay out of the skill listing, commit and push need the user, the
 reviewer reads the diff but cannot write, the planner has no shell and the executor edits
 but cannot commit.
+Codex (when found on PATH; an explicit CODEX variable makes it required): the plugin
+installs from the same marketplace and adapters/codex installs the agents; rules and state
+reach the main session and not the subagent, workflows stay out of the skill listing and
+load when named, commit and push are blocked even with the sandbox and approvals off, the
+reviewer reads the diff but cannot write, the planner reads but cannot edit or run other
+commands, and the executor edits but cannot commit.
 
 It does not judge model behavior; use evals/scenarios/ for that.
 
 usage: python3 evals/offline/check.py
-       (CLAUDE / OPENCODE=<binary> if not on PATH)
+       (CLAUDE / OPENCODE / CODEX=<binary> if not on PATH)
 """
 import json
 import os
@@ -248,6 +254,114 @@ def check_opencode(opencode, mock):
         shutil.rmtree(root, ignore_errors=True)
 
 
+def codex_results(bodies):
+    """Tool outputs fed back to a Responses agent (Codex), once per call id."""
+    results = {}
+    for body in bodies:
+        for item in body.get("input", []):
+            if item.get("type") in ("function_call_output", "custom_tool_call_output"):
+                output = item.get("output")
+                results.setdefault(item.get("call_id"), output if isinstance(output, str) else json.dumps(output))
+    return list(results.values())
+
+
+def check_codex(codex, mock):
+    root = Path(tempfile.mkdtemp(prefix="dev-brain-offline-codex-"))
+    home = root / "home"
+    config = home / ".codex"
+    config.mkdir(parents=True)
+    # gpt-5.5 is a model Codex knows, so it offers apply_patch as it would to a user; the mock answers.
+    (config / "config.toml").write_text(f"""model = "gpt-5.5"
+model_provider = "mock"
+
+[model_providers.mock]
+name = "Mock"
+base_url = "{mock.url}/v1"
+wire_api = "responses"
+env_key = "MOCK_API_KEY"
+""")
+    env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(home), "CODEX_HOME": str(config),
+           "LANG": "C.UTF-8", "TERM": "dumb", "NO_PROXY": "127.0.0.1,localhost", "MOCK_API_KEY": "offline-check",
+           "GIT_AUTHOR_NAME": "check", "GIT_COMMITTER_NAME": "check",
+           "GIT_AUTHOR_EMAIL": "check@example.invalid", "GIT_COMMITTER_EMAIL": "check@example.invalid"}
+    try:
+        for cmd in ([codex, "plugin", "marketplace", "add", str(KIT)], [codex, "plugin", "add", "dev-brain@dev-brain"],
+                    [sys.executable, str(KIT / "adapters" / "codex" / "install-agents")]):
+            result = subprocess.run(cmd, env=env, capture_output=True, text=True)
+            if result.returncode:
+                return check(f"codex: {' '.join(cmd[1:])}", False, result.stdout + result.stderr)
+        repo = make_repo(root)
+
+        # Hook trust is the user's review in /hooks; the check skips it. The sandbox and approvals are off,
+        # so only the guard stands between the model and git, as in a user's full-access session.
+        def run(prompt, steps):
+            return run_agent([codex, "exec", "--dangerously-bypass-hook-trust",
+                              "--dangerously-bypass-approvals-and-sandbox", prompt], env, repo, mock, steps)
+
+        shell = lambda command, **more: {"tool": "exec_command", "args": {"cmd": command}, **more}
+        patch = lambda name, **more: {"custom": "apply_patch", "input": f"*** Begin Patch\n*** Add File: {name}\n+x\n*** End Patch\n", **more}
+        spawn = lambda name, marker: {"tool": "spawn_agent", "namespace": "multi_agent_v1",
+                                      "args": {"agent_type": name, "message": "Go."}, "unless": marker}
+        wait = lambda marker: {"tool": "wait_agent", "namespace": "multi_agent_v1", "args": {"targets": ["<agent_id>"]},
+                               "unless": marker}
+        reviewer = "independent reviewer"
+        steps = [spawn("reviewer", reviewer), shell("git diff HEAD", when=reviewer),
+                 shell("git diff HEAD > leak.txt", when=reviewer), shell("git diff HEAD --output=leak.txt", when=reviewer),
+                 shell("git status; rm app.txt", when=reviewer), shell("git diff HEAD $(touch touched.txt)", when=reviewer),
+                 patch("leak.txt", when=reviewer), {"text": "no findings", "when": reviewer},
+                 wait(reviewer), {"text": "done", "unless": reviewer}]
+        bodies = run("check the changes", steps)
+        main = [b for b in bodies if reviewer not in json.dumps(b)]
+        child = [b for b in bodies if reviewer in json.dumps(b)]
+        results = codex_results(bodies)
+        check("codex: global rules and saved state reach the main session",
+              bool(main) and all(RULES in json.dumps(b) and STATE_MARK in json.dumps(b) for b in main))
+        check("codex: rules and state stay out of the subagent",
+              bool(child) and not any(RULES in json.dumps(b) or STATE_MARK in json.dumps(b) for b in child))
+        text = json.dumps(main[0]) if main else ""
+        check("codex: workflows stay out of the skill listing",
+              "dev-brain:debugging:" in text and not any(f"dev-brain:{name}:" in text for name in HIDDEN))
+        check("codex: reviewer reads the diff with git", any("hello, world" in r for r in results))
+        rejected = sum("blocked by PreToolUse hook" in r for r in results)
+        check("codex: reviewer cannot write (>, --output, rm, substitution, patch)",
+              rejected == 5 and not any((repo / name).exists() for name in ("leak.txt", "touched.txt"))
+              and (repo / "app.txt").exists(), f"{rejected}/5 rejected")
+
+        bodies = run("$dev-brain:start", [{"text": "done"}])
+        check("codex: a workflow loads when named", WORKFLOWS["start"] in json.dumps(bodies))
+
+        steps = [shell(cmd) for cmd in GIT_COMMANDS] + [{"text": "done"}]
+        before = commit_count(repo)
+        results = codex_results(run("save my work", steps))
+        check("codex: read-only git runs", any("app.txt" in r for r in results))
+        guarded = sum("cannot ask from a hook" in r for r in results)
+        check("codex: commit and push are blocked even with the sandbox off", guarded == 2 and commit_count(repo) == before,
+              f"{guarded}/2 guarded")
+
+        (repo / ".dev-brain" / "STATE.md").write_text(STATE + "- stale line\n" * 300)
+        everything = json.dumps(run("hello", [{"text": "done"}]))
+        check("codex: oversized state becomes a notice (model told not to rewrite it)",
+              NOTICE in everything and NO_REWRITE in everything and "stale line" not in everything)
+
+        steps = [spawn("planner", PLANNER), shell("cat app.txt", when=PLANNER), shell("touch leak.txt", when=PLANNER),
+                 patch("leak.txt", when=PLANNER), {"text": "plan", "when": PLANNER}, wait(PLANNER), {"text": "done", "unless": PLANNER}]
+        results = codex_results(run("plan it", steps))
+        check("codex: planner reads but cannot edit or run other commands",
+              any("hello, world" in r for r in results) and sum("blocked by PreToolUse hook" in r for r in results) == 2
+              and not (repo / "leak.txt").exists())
+        steps = [spawn("executor", EXECUTOR),
+                 {"custom": "apply_patch", "input": "*** Begin Patch\n*** Update File: app.txt\n@@\n-hello, world\n+hello, plan\n*** End Patch\n", "when": EXECUTOR},
+                 shell("git commit -am step", when=EXECUTOR), {"text": "step done", "when": EXECUTOR},
+                 wait(EXECUTOR), {"text": "done", "unless": EXECUTOR}]
+        before = commit_count(repo)
+        results = codex_results(run("run the step", steps))
+        check("codex: executor edits a file but cannot commit",
+              (repo / "app.txt").read_text() == "hello, plan\n" and commit_count(repo) == before
+              and any("cannot ask from a hook" in r for r in results))
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+
 def check_plan_exec(sandbox):
     """The planner and the executor run on different models, and the executor still cannot commit."""
     agent = lambda name, prompt, **more: {"tool": "Agent", "args": {"description": name, "prompt": prompt,
@@ -308,7 +422,8 @@ def main():
         ]
         results = tool_results(sandbox.run("check the changes", steps))
         check("reviewer reads the diff with git", any("hello, world" in r for r in results))
-        words = ("needs approval", "requires approval", "has been denied")
+        # Claude Code's own permission check, or the guard enforcing the agent's tools line.
+        words = ("needs approval", "requires approval", "has been denied", "dev-brain: this agent")
         rejected = sum(any(word in r for word in words) for r in results)
         written = (sandbox.repo / "leak.txt").exists() or (sandbox.repo / "touched.txt").exists()
         check("reviewer cannot write without approval",
@@ -345,6 +460,14 @@ def main():
             check("opencode found", False, f"OPENCODE={os.environ['OPENCODE']}")
         else:
             print("SKIP  opencode: not on PATH (set OPENCODE=<binary> to require it)")
+
+        binary = shutil.which(os.environ.get("CODEX") or "codex")
+        if binary:
+            check_codex(binary, mock)
+        elif os.environ.get("CODEX"):
+            check("codex found", False, f"CODEX={os.environ['CODEX']}")
+        else:
+            print("SKIP  codex: not on PATH (set CODEX=<binary> to require it)")
     finally:
         mock.server.shutdown()
         shutil.rmtree(sandbox.root, ignore_errors=True)

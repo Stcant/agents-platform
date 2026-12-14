@@ -1,0 +1,3 @@
+# Codex reads this instead of disable-model-invocation: the workflow runs only when the user invokes it.
+policy:
+  allow_implicit_invocation: false

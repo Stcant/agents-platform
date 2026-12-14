@@ -1,0 +1,61 @@
+#!/usr/bin/env python3
+"""Codex adapter for dev-brain: install the agents in core/agents as Codex custom agents.
+
+Codex loads the plugin itself (rules, state, git guard, skills) but a plugin cannot
+bring agents, so this writes one TOML file per core/agents/*.md into the Codex agents
+folder. It holds no rule of its own: the prompt is the agent file's body. `tools` is
+enforced by core/bin/dev-brain-guard, which Codex runs for every shell command and
+patch; `model` has no Codex equivalent, so the agent uses the session's model; `effort`
+becomes `model_reasoning_effort`. Run it again after updating the plugin.
+
+usage: python3 adapters/codex/install-agents            (into $CODEX_HOME/agents, default ~/.codex/agents)
+       python3 adapters/codex/install-agents --project DIR   (into DIR/.codex/agents)
+"""
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+CORE = Path(__file__).resolve().parents[2] / "core"
+MARK = "# Written by dev-brain adapters/codex/install-agents from core/agents/{}.md; it overwrites this file."
+
+
+def read_markdown(path):
+    """Flat `key: value` frontmatter and the body, which is all the kit's agent files use."""
+    match = re.match(r"^---\n(.*?)\n---\n?(.*)$", path.read_text(encoding="utf-8"), re.S)
+    meta = dict(line.split(":", 1) for line in match.group(1).splitlines() if ":" in line)
+    return {key.strip(): value.strip() for key, value in meta.items()}, match.group(2).strip()
+
+
+def toml_agent(meta, body):
+    # JSON strings are valid TOML basic strings.
+    lines = [MARK.format(meta["name"]),
+             f"name = {json.dumps(meta['name'])}",
+             f"description = {json.dumps(meta['description'])}",
+             f"developer_instructions = {json.dumps(body)}"]
+    if meta.get("effort"):
+        lines.append(f"model_reasoning_effort = {json.dumps(meta['effort'])}")
+    return "\n".join(lines) + "\n"
+
+
+def main(argv):
+    if argv[:1] == ["--project"] and len(argv) == 2:
+        target = Path(argv[1]) / ".codex" / "agents"
+    elif not argv:
+        target = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex") / "agents"
+    else:
+        raise SystemExit(__doc__.split("usage:")[1])
+    target.mkdir(parents=True, exist_ok=True)
+    for source in sorted((CORE / "agents").glob("*.md")):
+        meta, body = read_markdown(source)
+        path = target / f"{meta['name']}.toml"
+        if path.exists() and not path.read_text(encoding="utf-8").startswith(MARK.format(meta["name"])):
+            print(f"skipped {path}: it is not a dev-brain file")
+            continue
+        path.write_text(toml_agent(meta, body), encoding="utf-8")
+        print(f"installed {path}")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

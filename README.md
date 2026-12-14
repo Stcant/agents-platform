@@ -1,6 +1,6 @@
 # dev-brain
 
-A Claude Code plugin, with an adapter for OpenCode, that steers ordinary coding requests toward readable, maintainable code, keeps each project's state across sessions, and spends as little context as possible. Works with any model the agent can use.
+A Claude Code plugin, also installable in Codex and with an adapter for OpenCode, that steers ordinary coding requests toward readable, maintainable code, keeps each project's state across sessions, and spends as little context as possible. Works with any model the agent can use.
 
 It provides:
 - global engineering rules, injected into every session;
@@ -54,6 +54,33 @@ OpenCode agents use the session's model. To keep the planner/executor split ther
 
 Tested versions: OpenCode 2.3.2 here and in CI, and 2.4.0 in CI (the newest release when written), through the V2 plugin API; OpenCode 1.x is NOT RUN. The workflow names below are written for Claude Code (`/dev-brain:<name>`); in OpenCode use the bare name (`@start`).
 
+## Codex
+
+Codex installs the same plugin from the same marketplace: it reads `.claude-plugin/marketplace.json`, runs `core/hooks/hooks.json` and lists `core/skills`. Two things a Codex plugin cannot carry are added: `agents/openai.yaml` in each workflow skill keeps it out of the model's reach (Codex ignores `disable-model-invocation`), and `adapters/codex/install-agents` writes the three agents as Codex custom agents. Checked with the real binary against a mock model, not with a real model.
+
+```bash
+codex plugin marketplace add Stcant/agents-platform
+codex plugin add dev-brain@dev-brain
+git clone https://github.com/Stcant/agents-platform /path/to/agents-platform
+python3 /path/to/agents-platform/adapters/codex/install-agents     # or --project DIR for DIR/.codex/agents
+```
+
+Then start Codex and open `/hooks`: Codex runs a plugin's hooks only after you review and trust them, so until then there are no rules, no state and no guard. Trust is tied to the hook files, so review again after an update. Requires `python3` and `git`.
+
+Update with `codex plugin marketplace upgrade dev-brain` and `codex plugin add dev-brain@dev-brain` (re-adding a newer version was tested with a local marketplace), then `git -C /path/to/agents-platform pull` and `install-agents` again. Remove with `codex plugin remove dev-brain@dev-brain` and delete the three `.toml` files the script wrote; it never overwrites a file it did not write.
+
+| | Claude Code | Codex |
+| --- | --- | --- |
+| Rules and saved state | every session | main session only, not subagents |
+| Workflow call | `/dev-brain:start` | `$dev-brain:start` in the prompt, or `/skills` |
+| Workflows cost no context | yes | yes: not in the skill listing |
+| Commit, push, branch change | asks you | refused, with the command for you to run (`!git commit ...` in the Codex prompt): Codex hooks cannot ask, and an "ask" answer lets the command run |
+| Reviewer and planner | read-only through their tool lists | read-only through the guard, which reads the same tool lists: Codex reads files with the shell, so Read, Grep and Glob allow `cat`, `head`, `tail`, `nl`, `wc`, `rg`, `grep`, `ls`, `find`; redirections, substitutions, `--output`, `find -exec/-delete` and patches are refused |
+| Executor | Haiku, 15 turns | edits and runs commands; no commit |
+| Agent models | `model` from the agent file | the session's model (`model` has no Codex equivalent); the planner's `effort: high` becomes `model_reasoning_effort` |
+
+Tested version: Codex 0.177.4, here and in CI. The interactive `/hooks` review and the TUI are NOT RUN: the check uses `codex exec --dangerously-bypass-hook-trust`, with sandbox and approvals off so that only the guard stops a commit.
+
 ## First step in every repository: `/dev-brain:start`
 
 Run it once in each repository, from its root. Everything else builds on the two files it creates: `resume` and `handoff` read and rewrite the state, every session gets it automatically, and Claude Code and OpenCode read the project facts natively.
@@ -87,8 +114,8 @@ For planning only, Claude Code's native plan mode (Shift+Tab) is read-only by en
 
 ## What is enforced, what is instructed
 
-- **No commit without you: enforced.** A `PreToolUse` hook (on OpenCode, the adapter) answers "ask" for `git commit` (including `--amend`), `push`, `merge`, `rebase`, `cherry-pick`, `revert`, `checkout`/`switch`, history-moving `reset`, `clean -f`, `branch -d/-m/-f`, `stash drop/pop/clear` and tag deletion, even inside chained commands and even when your settings allow git. Read-only git runs normally.
-- **Reviewer read-only: enforced.** Its tool list allows Read, Grep, Glob and `git diff/log/show/status`; any command that creates, changes or removes files needs your approval.
+- **No commit without you: enforced.** A `PreToolUse` hook (on OpenCode, the adapter) answers "ask" (on Codex, which cannot ask from a hook, "deny") for `git commit` (including `--amend`), `push`, `merge`, `rebase`, `cherry-pick`, `revert`, `checkout`/`switch`, history-moving `reset`, `clean -f`, `branch -d/-m/-f`, `stash drop/pop/clear` and tag deletion, even inside chained commands and even when your settings allow git. Read-only git runs normally.
+- **Reviewer read-only: enforced.** Its tool list allows Read, Grep, Glob and `git diff/log/show/status`; any command that creates, changes or removes files needs your approval. The guard also refuses any shell command or edit outside an agent's tool list when the host names the agent (Codex and Claude Code do).
 - **Planner read-only: enforced.** Its tool list is Read, Grep, Glob. The executor can edit but cannot commit or push without asking you.
 - **State budget: enforced.** Over 3000 characters only a notice is injected: it tells the model to read the file and suggest `handoff`, not to rewrite the state on its own.
 - **Everything else is instructed:** rules guide the model; they do not guarantee good code.
@@ -96,10 +123,10 @@ For planning only, Claude Code's native plan mode (Shift+Tab) is read-only by en
 ## Evaluation
 
 ```bash
-python3 evals/offline/check.py        # CLAUDE / OPENCODE=<binary> if not on PATH
+python3 evals/offline/check.py        # CLAUDE / OPENCODE / CODEX=<binary> if not on PATH
 ```
 
-Installs the plugin into a throwaway home, replaces the model with a local mock that records every request, and checks in about 20 seconds, at zero token cost. Claude Code (required): rules and state reach the session, oversized state becomes a notice, workflows expand and stay out of the skill listing, the reviewer reads the diff but cannot write, the planner runs on Sonnet (Opus when the call asks) with no way to edit, the executor runs on Haiku and edits but cannot commit, and commit and push need you even when your settings allow git. OpenCode (run when found; an explicit `OPENCODE` variable makes it required): the same, through the adapter (planner without a shell, executor editing but unable to commit), plus rules and state staying out of the subagent. GitHub Actions runs it on every pull request (`.github/workflows/offline-check.yml`, Claude Code 2.1.325 and OpenCode 2.3.2, no secrets); pushes to `main`, a weekly run and manual runs also test the newest releases. It does not judge model behavior; `evals/scenarios/` describes the real-model scenarios and `evals/results.md` records decisions and evidence.
+Installs the plugin into a throwaway home, replaces the model with a local mock that records every request, and checks in about 20 seconds, at zero token cost. Claude Code (required): rules and state reach the session, oversized state becomes a notice, workflows expand and stay out of the skill listing, the reviewer reads the diff but cannot write, the planner runs on Sonnet (Opus when the call asks) with no way to edit, the executor runs on Haiku and edits but cannot commit, and commit and push need you even when your settings allow git. OpenCode (run when found; an explicit `OPENCODE` variable makes it required): the same, through the adapter (planner without a shell, executor editing but unable to commit), plus rules and state staying out of the subagent. Codex (run when found; an explicit `CODEX` variable makes it required): installed from the marketplace with the agents from `adapters/codex`, the same checks, with commit and push refused even with the sandbox and approvals off. GitHub Actions runs it on every pull request (`.github/workflows/offline-check.yml`, Claude Code 2.1.325 and OpenCode 2.3.2, no secrets); pushes to `main`, a weekly run and manual runs also test the newest releases. It does not judge model behavior; `evals/scenarios/` describes the real-model scenarios and `evals/results.md` records decisions and evidence.
 
 ## Layout
 
@@ -107,6 +134,7 @@ Installs the plugin into a throwaway home, replaces the model with a local mock 
 .claude-plugin/marketplace.json   marketplace listing the plugin
 core/                             the plugin: AGENTS.md rules, skills/, agents/, hooks/, bin/ (context and git guard)
 adapters/opencode/                OpenCode adapter over core/
+adapters/codex/install-agents     Codex: core/agents as Codex custom agents
 evals/                            scenarios, fixtures, results, offline check
 MANUALE.md                        Italian user manual
 ```

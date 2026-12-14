@@ -1,15 +1,32 @@
 #!/usr/bin/env python3
-"""PreToolUse hook: git commands that change history, branches or the remote need the user.
+"""PreToolUse hook: git commands that change history, branches or the remote need the user,
+and a dev-brain agent uses only the tools its `tools` line names.
 
 The global rules say no commit, push, branch change or destructive git command
 without the user's explicit decision. This hook enforces it: for such a command it
 answers "ask", so Claude Code requests confirmation whatever the model decided or
-the permission settings allow. Everything else passes untouched (no output).
+the permission settings allow. Codex cannot ask from a hook (it runs the command
+anyway), so there the answer is "deny" and the user runs the command themselves.
+
+When the host names the running agent (`agent_type`) and it is one of core/agents,
+a shell command or file edit outside that agent's `tools` line is denied. Claude Code
+already enforces the line itself; Codex has no per-agent tool list, so this is the
+enforcement there. Everything else passes untouched (no output).
 """
 import json
+import os
 import re
 import shlex
 import sys
+
+AGENTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "agents")
+# Codex sets PLUGIN_ROOT for plugin hooks; Claude Code sets only CLAUDE_PLUGIN_ROOT.
+CANNOT_ASK = bool(os.environ.get("PLUGIN_ROOT"))
+# A host without file tools (Codex) reads through the shell: the read-only commands each tool stands for.
+SHELL_READERS = {"Read": ("cat", "head", "tail", "nl", "wc"), "Grep": ("rg", "grep"), "Glob": ("ls", "find")}
+# Ways a listed command can still write or run something else.
+WRITES = re.compile(r">|<\(|\$\(|`|--output|--pre\b|\s-(exec|execdir|ok|okdir|delete|fprint\w*|fls)\b")
+EDIT_TOOLS = {"Edit", "Write", "apply_patch"}
 
 # git global options that take a separate value: `git -C dir commit` is still a commit.
 OPTIONS_WITH_VALUE = {"-c", "-C", "--git-dir", "--work-tree", "--namespace", "--exec-path"}
@@ -53,21 +70,68 @@ def git_reason(segment):
     return needs_user(words[index], words[index + 1:])
 
 
+def agent_tools(agent_type):
+    """The `tools` line of a dev-brain agent ("dev-brain:reviewer" or "reviewer"), or None."""
+    name = (agent_type or "").rsplit(":", 1)[-1]
+    if not re.fullmatch(r"[a-z][a-z0-9-]*", name):
+        return None
+    try:
+        with open(os.path.join(AGENTS, name + ".md"), encoding="utf-8") as handle:
+            header = handle.read().split("---")[1]
+    except (OSError, IndexError):
+        return None
+    line = re.search(r"^tools:(.*)$", header, re.M)
+    return [tool.strip() for tool in re.split(r",\s*(?![^()]*\))", line.group(1))] if line else []
+
+
+def agent_reason(tools, tool_name, command):
+    """Why this agent may not make this call, or None."""
+    if tool_name in EDIT_TOOLS:
+        return None if EDIT_TOOLS & set(tools) else "this agent cannot edit files"
+    if tool_name != "Bash" or "Bash" in tools:
+        return None
+    allowed = [match.group(1) for tool in tools if (match := re.fullmatch(r"Bash\((.+?):\*\)", tool))]
+    allowed += [reader for tool in tools for reader in SHELL_READERS.get(tool, ())]
+    if not allowed:
+        return "this agent has no shell"
+    if WRITES.search(command):
+        return "this agent's shell cannot redirect, substitute or run other commands"
+    for segment in re.split(r"&&|\|\||[;|&\n]", command):
+        try:
+            words = shlex.split(segment)
+        except ValueError:
+            return "this agent's shell command could not be parsed"
+        if words and not any(words[:len(prefix.split())] == prefix.split() for prefix in allowed):
+            return f"this agent may run only: {', '.join(allowed)}"
+    return None
+
+
+def answer(decision, reason):
+    print(json.dumps({"hookSpecificOutput": {
+        "hookEventName": "PreToolUse",
+        "permissionDecision": decision,
+        "permissionDecisionReason": f"dev-brain: {reason}",
+    }}))
+
+
 def main():
     try:
         event = json.loads(sys.stdin.read() or "{}")
     except ValueError:
         return
     command = (event.get("tool_input") or {}).get("command") or ""
+    tools = agent_tools(event.get("agent_type"))
+    if tools is not None:
+        reason = agent_reason(tools, event.get("tool_name") or "Bash", command)
+        if reason:
+            return answer("deny", reason + ".")
     for segment in re.split(r"&&|\|\||[;|\n]|\$\(|`", command):
         reason = git_reason(segment.strip().lstrip("("))
+        if reason and CANNOT_ASK:
+            return answer("deny", f"{reason}; it needs the user's explicit decision. This host cannot ask "
+                                  "from a hook, so it was not run: give the user the command to run themselves.")
         if reason:
-            print(json.dumps({"hookSpecificOutput": {
-                "hookEventName": "PreToolUse",
-                "permissionDecision": "ask",
-                "permissionDecisionReason": f"dev-brain: {reason}; it needs your explicit decision.",
-            }}))
-            return
+            return answer("ask", f"{reason}; it needs your explicit decision.")
 
 
 if __name__ == "__main__":
