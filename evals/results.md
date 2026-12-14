@@ -16,9 +16,17 @@ Asked (user): make the plugin available on Codex. Codex docs (Dec 2026) and the 
 - The git guard failed open: Codex parses `permissionDecision: "ask"` but does not support it, marks the hook failed and runs the command (seen as `PreToolUse Failed`; only the default sandbox, where `.git` is read-only, stopped the commit). Fix: under Codex (detected by `PLUGIN_ROOT`, which Claude Code does not set) the guard answers "deny" and tells the model to give the user the command; the user runs it with `!`.
 - A plugin cannot bring agents, and a custom agent file cannot change the sandbox (the 2026-10-25 probe saw a read-only reviewer write). But Codex's `PreToolUse` input names `agent_type` for subagents, and `apply_patch` reaches the hook. Fix: the guard reads the agent's `tools` line from `core/agents` and denies shell commands and patches outside it; Read/Grep/Glob stand for read-only shell commands, since Codex reads files with the shell. `adapters/codex/install-agents` writes the three agents as TOML. Claude Code also sends `agent_type`, so there the guard now refuses first what Claude Code's own permission check refused before; the check accepts either message.
 
-Evidence: `python3 evals/offline/check.py` ALL PASS, 38 checks (11 new for Codex), on Claude Code 2.1.346, OpenCode 2.3.2 and Codex 0.177.4, about 16 seconds. The Codex commit/push check runs with sandbox and approvals off, so only the guard stops them. The mock now also speaks the Responses API (`/responses`, including Codex's freeform `apply_patch`).
+Evidence: `python3 evals/offline/check.py` ALL PASS, 38 checks (11 new for Codex), on Claude Code 2.1.346, OpenCode 2.3.2 and 2.5.1, and Codex 0.177.4, about 16 seconds. The Codex commit/push check runs with sandbox and approvals off, so only the guard stops them. The mock now also speaks the Responses API (`/responses`, including Codex's freeform `apply_patch`).
 
 Limits: no real model; the `/hooks` trust review and the Codex TUI are NOT RUN. The reviewer's read-only rule on Codex holds only through the guard: if the user does not trust the hooks, there is no guard at all. Codex agents use the session's model (no `model` mapping). Updating via `codex plugin marketplace upgrade` from GitHub is NOT RUN; re-adding a newer version from a local marketplace was.
+
+## 2026-12-14 — CI pins moved to the newest releases
+
+The pull-request job tested Claude Code 2.1.325 and OpenCode 2.3.2; newer releases existed (the weekly `latest` job passed on 2026-12-07). Pins moved to Claude Code 2.1.346 and OpenCode 2.5.1, the newest on npm on 2026-12-14, with the "provato su" line in MANUALE and the README. No change to `core/`, so no plugin version bump.
+
+Evidence: `OPENCODE=opencode python3 evals/offline/check.py` ALL PASS, 27 checks (16 Claude Code 2.1.346, 11 OpenCode 2.5.1), locally.
+
+Limits: mock model only, as before; the OpenCode TUI on 2.5.1 is NOT RUN.
 
 ## 2026-12-13 — deliverables stay in the repository, plugin 2.5.2
 
