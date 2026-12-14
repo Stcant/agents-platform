@@ -38,6 +38,13 @@ jobs:
       # Codex is pinned on its own line so its version moves independently of the two above.
       - name: Install Codex 0.177.4
         run: npm install --global @openai/codex@0.177.4
+      # --strict fails on warnings the runtime tolerates (missing author or
+      # description, unknown fields). The root covers the marketplace and its
+      # plugin.json; core/ covers the skills, agents and hooks.
+      - name: Validate the manifests (strict)
+        run: |
+          claude plugin validate --strict .
+          claude plugin validate --strict core
       # OPENCODE and CODEX make those checks required: a missing binary fails the job.
       - name: Offline check
         env:
@@ -66,6 +73,10 @@ jobs:
           claude --version
           opencode --version
           codex --version
+      - name: Validate the manifests (strict)
+        run: |
+          claude plugin validate --strict .
+          claude plugin validate --strict core
       - name: Offline check
         env:
           OPENCODE: opencode

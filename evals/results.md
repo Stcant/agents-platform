@@ -6,6 +6,14 @@ A log of decisions and the evidence behind them, newest first. Full run details 
 
 Not measured. Real-model evidence so far: one model per scenario, one run, small synthetic Python fixtures; the no-kit baseline already solved every task. The one measured gain is the review policy (below). Next: the same real tasks with and without the plugin, same model; compare tokens per task, fix iterations, review findings, time to resume after a break. Keep what moves the numbers.
 
+## 2026-12-14 — `plugin validate --strict` in CI, plugin 2.6.1
+
+Asked (user): make `claude plugin validate --strict` pass and run it on every PR. It failed on two warnings the runtime tolerates: no `author` in `core/.claude-plugin/plugin.json`, no `description` in `.claude-plugin/marketplace.json`. Both added (author `Stcant`, as the marketplace owner). CI now runs `claude plugin validate --strict .` (marketplace and its plugin.json) and `claude plugin validate --strict core` (skills, agents, hooks) before the offline check, in both the pinned and the latest job.
+
+Evidence: both commands exit 0 on Claude Code 2.1.346 (exit 1 before the change). Mutation: deleting the `description` line of a skill makes the `core` run exit 1 ("No description in frontmatter"). `OPENCODE=opencode CODEX=codex python3 evals/offline/check.py` ALL PASS, 38 checks.
+
+Limits: the plugin-directory checks the validator prints (no LICENSE, no icon, files in `bin/` refused by claude.ai) do not affect the exit code and are not fixed: they matter only for a submission to the plugin directory. In the `latest` job a new Claude Code release that adds a warning will fail the job; that is the early warning, not a regression.
+
 ## 2026-12-14 — Codex support, plugin 2.6.0
 
 Asked (user): make the plugin available on Codex. Codex docs (Dec 2026) and the real binary, Codex 0.177.4 against the mock, showed what already works and what does not:
