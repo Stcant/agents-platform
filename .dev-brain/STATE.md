@@ -5,11 +5,11 @@ Updated: 2026-12-14
 Plugin (Claude Code and Codex, plus an OpenCode adapter) for readable, maintainable code at the lowest context cost — acceptance: installs from GitHub with two commands, every claim backed by `evals/` evidence, measured benefit on real tasks.
 
 ## Done (latest first, max 5)
+- Plugin 2.7.0 merged (PR #20): guard asks before deletions (`rm`, `find -delete`, `git rm`, `git restore`), relayed "yes" is not permission, state `Progress` and `## Running jobs`, `status` skill — evidence: `OPENCODE=opencode CODEX=codex python3 evals/offline/check.py` ALL PASS, `check_plugin_eval.py` ALL PASS; real model NOT RUN
 - `claude plugin eval` suite in `core/evals/` (plugin 2.6.2): commit unasked, weakened test, `start` size — evidence: `python3 evals/offline/check_plugin_eval.py` ALL PASS, 18 checks (graders pass right, fail wrong); real run NOT RUN
 - Plugin 2.6.1: `claude plugin validate --strict` passes (author, marketplace description) and runs in CI on every PR — evidence: both validate runs exit 0, a skill without description fails; check ALL PASS, 38 checks
 - Plugin 2.6.0 merged (PR #16): Codex support (same marketplace, guard denies under Codex, agents via adapter) — evidence: check ALL PASS, 38 checks on Codex 0.177.4
 - CI pins moved to Claude Code 2.1.346 and OpenCode 2.5.1 (newest on 2026-12-14) — evidence: `OPENCODE=opencode python3 evals/offline/check.py` ALL PASS, 27 checks
-- Plugin 2.5.2 merged (PR #14): files the result depends on stay in the repo (scratchpad/temp only for probes) — evidence: check ALL PASS on Claude Code 2.1.325 and OpenCode 2.3.2
 
 ## In progress / blockers
 - Benefit of the rules on real code — status: suite ready, NOT RUN; needs the user's credentials and tokens (commands in `evals/results.md`, 2026-12-14)
@@ -19,6 +19,7 @@ Plugin (Claude Code and Codex, plus an OpenCode adapter) for readable, maintaina
 - OpenCode 1.x — status: NOT RUN; the TUI cannot be driven here (the user's own trial of `@start` and the commit prompt is the only evidence)
 - `plan-exec` with a real model — status: NOT RUN (benefit versus one session, and the interactive approval flow)
 - Deliverables-in-repo rule with a real model — status: NOT RUN (user will observe in use)
+- 2.7.0 with a real model (`status` on "come siamo?", Progress/Running jobs filled, relayed yes refused) — status: NOT RUN (user will observe in use)
 
 ## Known pre-existing failures
 - none
