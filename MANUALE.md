@@ -150,6 +150,7 @@ Il modello le carica quando servono; puoi anche chiederle per nome.
 | `debugging` | Bug, test che fallisce | Riprodurre, localizzare, ipotizzare, testare, correggere la causa, verificare |
 | `engineering-risk` | Auth, input, segreti, dati persistiti, migrazioni, concorrenza, prestazioni | Solo il riferimento pertinente: sicurezza, dati, prestazioni |
 | `review-feedback` | Commenti di review | Classifica: SUPPORTED, UNSUPPORTED, NEEDS CONTEXT, OUT OF SCOPE |
+| `status` | "Come siamo?", "a che punto siamo?" | Sola lettura, al massimo 5 righe: avanzamento con percentuale (ricontato se il conteggio è veloce), job in corso, ultimo risultato verificato, blocco, prossima azione. Non ferma job e non toglie lock |
 
 ---
 
@@ -163,6 +164,10 @@ Updated: <data>
 
 ## Goal
 <una riga> — acceptance: <criteri osservabili>
+Progress: <fatti>/<totale> <unità> — count: <comando in sola lettura>   (solo se il lavoro si conta)
+
+## Running jobs (solo mentre ne gira uno)
+- <job> — tmux: <sessione> — lock: <percorso> — log: <percorso> — started: <data>
 
 ## Done (latest first, max 5)
 - <risultato> — evidence: <comando> PASS|FAIL|NOT RUN
@@ -176,6 +181,8 @@ Updated: <data>
 ## Next (max 3)
 1. <azione eseguibile>
 ```
+
+`Progress` serve a `status` e `resume` per darti la percentuale: per esempio `Progress: 18/32 PDF — count: ls output/*.json | wc -l`. `Running jobs` tiene i job lunghi (GPU, batch) in tmux: `resume` e `status` controllano sessione, lock e log senza fermare nulla, e la regola globale dice di non avviare un job su una risorsa con il lock preso. `handoff` toglie i job finiti e sposta il risultato in Done.
 
 Arriva in ogni sessione insieme alle regole: all'avvio, al resume, dopo `/clear`, dopo la compattazione. Sopra i 3000 caratteri arriva solo un avviso: dice al modello di **non riscriverlo da solo**, ma di segnalartelo e lasciare a te il lancio di `handoff`. Non viene troncato, perché il taglio eliminerebbe proprio “Next”. In una repo senza stato arriva una riga che suggerisce `start`.
 

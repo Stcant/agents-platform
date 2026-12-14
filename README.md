@@ -6,7 +6,7 @@ It provides:
 - global engineering rules, injected into every session;
 - the project's saved state, injected within a 3000-character budget;
 - user-invoked workflows: `start`, `resume`, `handoff`, `impact`, `learn`, `review`, `plan-exec` (no context cost until invoked);
-- three skills the model loads when relevant: `debugging`, `engineering-risk`, `review-feedback`;
+- four skills the model loads when relevant: `debugging`, `engineering-risk`, `review-feedback`, and `status` (a quick read-only answer to "where are we?": progress, running jobs, next action);
 - three subagents: a read-only `reviewer`, a read-only `planner` (Sonnet) and an `executor` (Haiku) for mechanical steps of an approved plan;
 - a guard that makes the agent ask you before any commit, push, file deletion or destructive git command.
 

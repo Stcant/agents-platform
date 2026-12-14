@@ -26,6 +26,10 @@ Updated: <date>
 
 ## Goal
 <one line> — acceptance: <observable criteria>
+Progress: <done>/<total> <unit> — count: <read-only command>   (only when the work is countable)
+
+## Running jobs (only while one runs)
+- <job> — tmux: <session> — lock: <path> — log: <path> — started: <date>
 
 ## Done (latest first, max 5)
 - <outcome> — evidence: <command> PASS|FAIL|NOT RUN

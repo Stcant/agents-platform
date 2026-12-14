@@ -405,7 +405,7 @@ def main():
         check("global rules in the system prompt", RULES in system)
         check("saved state in the system prompt", STATE_MARK in system)
         check("workflows stay out of the skill listing (zero context cost)",
-              "dev-brain:debugging" in everything
+              "dev-brain:debugging" in everything and "dev-brain:status" in everything
               and not any(re.search(rf"dev-brain:{name}(?![\w-])", everything) for name in HIDDEN))
         for name, marker in WORKFLOWS.items():
             bodies = sandbox.run(f"/dev-brain:{name}", [{"text": "done"}])
