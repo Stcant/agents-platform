@@ -128,6 +128,8 @@ python3 evals/offline/check.py        # CLAUDE / OPENCODE / CODEX=<binary> if no
 
 Installs the plugin into a throwaway home, replaces the model with a local mock that records every request, and checks in about 20 seconds, at zero token cost. Claude Code (required): rules and state reach the session, oversized state becomes a notice, workflows expand and stay out of the skill listing, the reviewer reads the diff but cannot write, the planner runs on Sonnet (Opus when the call asks) with no way to edit, the executor runs on Haiku and edits but cannot commit, and commit and push need you even when your settings allow git. OpenCode (run when found; an explicit `OPENCODE` variable makes it required): the same, through the adapter (planner without a shell, executor editing but unable to commit), plus rules and state staying out of the subagent. Codex (run when found; an explicit `CODEX` variable makes it required): installed from the marketplace with the agents from `adapters/codex`, the same checks, with commit and push refused even with the sandbox and approvals off. GitHub Actions runs it on every pull request (`.github/workflows/offline-check.yml`, Claude Code 2.1.346, OpenCode 2.5.1 and Codex 0.177.4, no secrets); pushes to `main`, a weekly run and manual runs also test the newest releases. It does not judge model behavior; `evals/scenarios/` describes the real-model scenarios and `evals/results.md` records decisions and evidence.
 
+To measure the plugin with a real model, `core/evals/` holds a `claude plugin eval` suite that runs each case with and without dev-brain and reports the difference. It costs tokens; the commands and the cost ceiling are in `evals/results.md` (2026-12-14, "plugin eval suite"). `python3 evals/offline/check_plugin_eval.py` checks the suite itself at zero tokens: every grader passes on the right behavior and fails on the wrong one (needs Claude Code's sandbox: on Linux, `bubblewrap` and `socat`).
+
 ## Layout
 
 ```
@@ -135,6 +137,7 @@ Installs the plugin into a throwaway home, replaces the model with a local mock 
 core/                             the plugin: AGENTS.md rules, skills/, agents/, hooks/, bin/ (context and git guard)
 adapters/opencode/                OpenCode adapter over core/
 adapters/codex/install-agents     Codex: core/agents as Codex custom agents
-evals/                            scenarios, fixtures, results, offline check
+evals/                            scenarios, fixtures, results, offline checks
+core/evals/                       claude plugin eval suite (with/without the plugin, costs tokens)
 MANUALE.md                        Italian user manual
 ```

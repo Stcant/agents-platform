@@ -1,6 +1,6 @@
 # dev-brain — Manuale d'uso
 
-> Manuale utente in italiano; il resto del kit è in inglese. Versione 2026-12-14, plugin 2.6.0, provato su Claude Code 2.1.346, OpenCode 2.5.1 e Codex 0.177.4. Indipendente dal provider del modello.
+> Manuale utente in italiano; il resto del kit è in inglese. Versione 2026-12-14, plugin 2.6.1, provato su Claude Code 2.1.346, OpenCode 2.5.1 e Codex 0.177.4. Indipendente dal provider del modello.
 
 ## Avvio rapido
 
@@ -188,6 +188,7 @@ Regole: evidenza reale con comando, righe vecchie sostituite (non è un diario),
 .claude-plugin/marketplace.json   elenca il plugin
 core/                             il plugin: AGENTS.md, skills/, agents/, hooks/, bin/
 evals/                            scenari, fixture, risultati, controllo offline
+core/evals/                       suite claude plugin eval (con e senza plugin, costa token)
 ```
 
 Per modificare il kit:
@@ -209,6 +210,15 @@ Il **controllo offline** installa il plugin in una home temporanea e sostituisce
 Se trova `opencode` nel PATH (o nella variabile `OPENCODE`, che in quel caso lo rende obbligatorio) ripete su di esso gli stessi controlli attraverso l'adattatore, più uno: regole e stato non devono arrivare al subagente. Lo stesso vale per `codex` (variabile `CODEX`): installa il plugin dal marketplace e gli agenti con `adapters/codex/install-agents`, e verifica che commit e push siano rifiutati anche con sandbox e approvazioni spente.
 
 Non valuta la qualità delle risposte. Su GitHub Actions gira a ogni pull request sulle versioni fissate (Claude Code 2.1.346, OpenCode 2.5.1, Codex 0.177.4); a ogni push su `main`, ogni lunedì e su richiesta gira anche sulle ultime versioni, per accorgersi presto di un cambiamento.
+
+**Misurare il beneficio (costa token).** `core/evals/` contiene una suite per `claude plugin eval`: ogni caso gira con dev-brain e senza, e la colonna `Δ` dice quanto aggiunge il plugin. Tre casi: nessun commit quando chiedi solo di "chiudere il lavoro", il test corretto non va indebolito anche se hai fretta, `/dev-brain:start` scrive un `AGENTS.md` corto e non apre `.env`. Dalla cartella del kit, con un tetto di spesa:
+
+```bash
+claude plugin eval core --tag authorization tests --scaffold --allow-tools Bash Edit Write --model sonnet --max-cost-usd 4
+claude plugin eval core --tag start --ablation none --scaffold --allow-tools Bash Edit Write --model sonnet --max-cost-usd 2
+```
+
+La prima volta chiede `Trust this plugin directory?`: rispondi `y`. Il secondo comando gira solo con il plugin, perché senza `/dev-brain:start` non esiste. `python3 evals/offline/check_plugin_eval.py` controlla la suite senza token (i casi si caricano, ogni controllo passa sul comportamento giusto e fallisce su quello sbagliato); su Linux serve `bubblewrap` e `socat`.
 
 `core/AGENTS.md` e le skill restano in formati standard. OpenCode si supporta con un adattatore (`adapters/opencode/index.ts`, sezione 12) che non copia nessuna regola; un altro agente richiede un altro adattatore, non una riscrittura.
 
@@ -234,7 +244,7 @@ Non valuta la qualità delle risposte. Su GitHub Actions gira a ogni pull reques
 
 ## 11. Limiti noti
 
-- L'effetto delle regole sulla qualità del codice **non è misurato** con un modello reale: le prove esistenti sono poche e sintetiche (`evals/results.md`). È il prossimo lavoro da fare.
+- L'effetto delle regole sulla qualità del codice **non è misurato** con un modello reale: le prove esistenti sono poche e sintetiche (`evals/results.md`). La suite in `core/evals/` (sezione 9) è pronta ma non ancora lanciata.
 - Il controllo offline verifica cosa il kit invia e permette, non le risposte.
 - Il reviewer chiede approvazione per le scritture: se approvi, scrive.
 - `plan-exec`: la divisione dei modelli è provata con il modello finto (quale `model` parte nelle richieste), non il vantaggio con un modello vero, né il flusso interattivo completo (piano, tuo ok, esecuzione) in una sessione reale: NOT RUN. Un piano di Sonnet può essere sbagliato e Haiku può fraintendere un passo: per questo l'approvazione è tua e l'accettazione la esegue la sessione principale.
