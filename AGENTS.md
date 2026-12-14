@@ -14,6 +14,7 @@ Its primary goal is readable, maintainable code across languages and frameworks.
 - Codex reads the same marketplace, hooks and skills. `core/skills/*/agents/openai.yaml` is Codex's form of `disable-model-invocation: true`: keep one next to every workflow. `adapters/codex/install-agents` writes `core/agents/*.md` as Codex custom agents, since a Codex plugin cannot bring agents.
 - `core/.claude-plugin/plugin.json` — bump `version` on every change so installed copies refresh. `.claude-plugin/marketplace.json` at the root lists the plugin.
 - `evals/` — scenarios, measured results, and `offline/check.py` with `offline/mock_model.py`, a zero-token check against the real Claude Code, OpenCode and Codex binaries. The OpenCode TUI cannot run here; only the maintainer's own trial covers it.
+- `core/evals/` — the `claude plugin eval` suite (with and without the plugin, real model, costs tokens). It must sit below the plugin folder, so it ships with the plugin; it costs no context. `evals/offline/check_plugin_eval.py` proves at zero tokens that each grader passes on the right behavior and fails on the wrong one: run it after changing a case.
 
 ## Changing the harness
 
