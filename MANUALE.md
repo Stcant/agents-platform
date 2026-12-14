@@ -187,6 +187,8 @@ Regole: evidenza reale con comando, righe vecchie sostituite (non è un diario),
 ```text
 .claude-plugin/marketplace.json   elenca il plugin
 core/                             il plugin: AGENTS.md, skills/, agents/, hooks/, bin/
+adapters/opencode/                adattatore OpenCode (sezione 12)
+adapters/codex/install-agents     agenti per Codex (sezione 13)
 evals/                            scenari, fixture, risultati, controllo offline
 core/evals/                       suite claude plugin eval (con e senza plugin, costa token)
 ```
@@ -220,7 +222,7 @@ claude plugin eval core --tag start --ablation none --scaffold --allow-tools Bas
 
 La prima volta chiede `Trust this plugin directory?`: rispondi `y`. Il secondo comando gira solo con il plugin, perché senza `/dev-brain:start` non esiste. `python3 evals/offline/check_plugin_eval.py` controlla la suite senza token (i casi si caricano, ogni controllo passa sul comportamento giusto e fallisce su quello sbagliato); su Linux serve `bubblewrap` e `socat`.
 
-`core/AGENTS.md` e le skill restano in formati standard. OpenCode si supporta con un adattatore (`adapters/opencode/index.ts`, sezione 12) che non copia nessuna regola; un altro agente richiede un altro adattatore, non una riscrittura.
+`core/AGENTS.md` e le skill restano in formati standard. OpenCode si supporta con un adattatore (`adapters/opencode/index.ts`, sezione 12) e Codex con lo stesso plugin più lo script degli agenti (sezione 13); nessuno dei due copia una regola. Un altro agente richiede un altro adattatore, non una riscrittura.
 
 ---
 
