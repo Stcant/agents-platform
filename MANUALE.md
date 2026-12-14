@@ -187,6 +187,8 @@ Regole: evidenza reale con comando, righe vecchie sostituite (non è un diario),
 ```text
 .claude-plugin/marketplace.json   elenca il plugin
 core/                             il plugin: AGENTS.md, skills/, agents/, hooks/, bin/
+adapters/opencode/                adattatore OpenCode (sezione 12)
+adapters/codex/install-agents     agenti per Codex (sezione 13)
 evals/                            scenari, fixture, risultati, controllo offline
 ```
 
@@ -210,7 +212,7 @@ Se trova `opencode` nel PATH (o nella variabile `OPENCODE`, che in quel caso lo 
 
 Non valuta la qualità delle risposte. Su GitHub Actions gira a ogni pull request sulle versioni fissate (Claude Code 2.1.346, OpenCode 2.5.1, Codex 0.177.4); a ogni push su `main`, ogni lunedì e su richiesta gira anche sulle ultime versioni, per accorgersi presto di un cambiamento.
 
-`core/AGENTS.md` e le skill restano in formati standard. OpenCode si supporta con un adattatore (`adapters/opencode/index.ts`, sezione 12) che non copia nessuna regola; un altro agente richiede un altro adattatore, non una riscrittura.
+`core/AGENTS.md` e le skill restano in formati standard. OpenCode si supporta con un adattatore (`adapters/opencode/index.ts`, sezione 12) e Codex con lo stesso plugin più lo script degli agenti (sezione 13); nessuno dei due copia una regola. Un altro agente richiede un altro adattatore, non una riscrittura.
 
 ---
 

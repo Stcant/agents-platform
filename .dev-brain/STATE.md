@@ -2,7 +2,7 @@
 Updated: 2026-12-14
 
 ## Goal
-Plugin (Claude Code, plus an OpenCode adapter) for readable, maintainable code at the lowest context cost — acceptance: installs from GitHub with two commands, every claim backed by `evals/` evidence, measured benefit on real tasks.
+Plugin (Claude Code and Codex, plus an OpenCode adapter) for readable, maintainable code at the lowest context cost — acceptance: installs from GitHub with two commands, every claim backed by `evals/` evidence, measured benefit on real tasks.
 
 ## Done (latest first, max 5)
 - Plugin 2.6.1: `claude plugin validate --strict` passes (author, marketplace description) and runs in CI on every PR — evidence: both validate runs exit 0, a skill without description fails; check ALL PASS, 38 checks
@@ -15,6 +15,7 @@ Plugin (Claude Code, plus an OpenCode adapter) for readable, maintainable code a
 - Benefit of the rules on real code — status: NOT RUN; `claude plugin eval` (with/without plugin) would measure it but needs the user's credentials and tokens
 - Minimal `start` with a real model — status: partly seen on Presidio (deny rules and Stop hook adopted, `AGENTS.md` kept, not trimmed); its deletion-candidate list not seen
 - Opus 5.5 system card read only through secondary reports (PDF unreachable here)
+- Codex TUI and the `/hooks` trust review — status: NOT RUN (mock and `codex exec` only)
 - OpenCode 1.x — status: NOT RUN; the TUI cannot be driven here (the user's own trial of `@start` and the commit prompt is the only evidence)
 - `plan-exec` with a real model — status: NOT RUN (benefit versus one session, and the interactive approval flow)
 - Deliverables-in-repo rule with a real model — status: NOT RUN (user will observe in use)
