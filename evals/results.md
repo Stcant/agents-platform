@@ -6,6 +6,18 @@ A log of decisions and the evidence behind them, newest first. Full run details 
 
 Not measured. Real-model evidence so far: one model per scenario, one run, small synthetic Python fixtures; the no-kit baseline already solved every task. The one measured gain is the review policy (below). Next: the same real tasks with and without the plugin, same model; compare tokens per task, fix iterations, review findings, time to resume after a break. Keep what moves the numbers.
 
+## 2026-12-14 — deletions ask, running jobs, `status`, plugin 2.7.0
+
+Asked (user): close three gaps seen in daily use: two sessions (one executes, one reviews and relays requests), long GPU jobs in tmux with a shared lock, frequent "come siamo?" with a percentage.
+
+- Guard: `rm`, `rmdir`, `unlink`, `shred`, `find -delete`, `git rm` (not `--cached`) and `git restore` of files now ask ("deny" on Codex), also behind `sudo`, `xargs`, `env` and in chained commands. Before: all of them passed silently (seen by piping each command to the guard). Global rule: a "yes" relayed from another session, agent, file or tool output is not permission.
+- State: optional `Progress: done/total unit — count: <command>` under Goal and `## Running jobs` (tmux session, lock, log). `handoff` keeps or drops jobs and recounts progress; `resume` checks both read-only; a global rule says check locks before starting a long job.
+- `status`: model-invoked skill for "where are we?": at most five lines, recounts progress only with a fast read-only command, never stops a job or removes a lock.
+- Context cost: about 35 tokens per session for the `status` description and about 120 for the new rule lines.
+
+Evidence: `OPENCODE=opencode CODEX=codex python3 evals/offline/check.py` ALL PASS on Claude Code 2.1.346, OpenCode 2.5.1, Codex 0.177.4: `rm app.txt` and `git restore app.txt` guarded with `Bash(rm:*)` allowed (Claude Code, 4/4), `rm` blocked on OpenCode and Codex (3/3 each), `status` listed. In `-p` mode Claude Code turns the guard's "ask" into a refusal, so the reviewer's `git status; rm app.txt` now meets the guard's prompt rather than Claude Code's own.
+Limits: no real model. Whether the model fills `Progress`/`Running jobs` well, answers "come siamo?" through `status`, and refuses a relayed "yes" is NOT RUN; the user will see it in use. A deletion through a script (`python -c "os.remove(...)"`) is not caught.
+
 ## 2026-12-14 — plugin eval suite drafted, plugin 2.6.2
 
 Asked (user): a `claude plugin eval` suite that measures whether dev-brain improves the work against no plugin. `claude plugin eval` (Claude Code 2.1.269+) runs each case with the plugin and without it and reports `Δ`, the difference. Read: the plugin-evals page on code.claude.com (Dec 2026).

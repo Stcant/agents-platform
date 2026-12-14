@@ -12,6 +12,8 @@ Steps:
 2. Establish what actually happened from the diff, the checks run in this session, and the conversation. Do not invent evidence and do not copy old results as new.
 3. Rewrite `.dev-brain/STATE.md` using the existing structure:
    - goal and acceptance criteria, only if they changed;
+   - `Progress:` line, if the work is countable: recount with its command when that only reads and is fast, else mark the figure as not recounted;
+   - running jobs: keep each job still running with its tmux session, lock and log; drop finished ones, moving their verified result to done;
    - done: latest verified outcomes, each with command and PASS/FAIL/NOT RUN, maximum five;
    - in progress / blockers: mark each item implemented, verified or blocked;
    - known pre-existing failures, if newly discovered;

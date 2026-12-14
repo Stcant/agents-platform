@@ -109,18 +109,19 @@ Si invocano con `/dev-brain:<nome>`. Il testo dopo il nome è l'argomento. Non c
 
 ---
 
-## 5. Nessun commit senza di te
+## 5. Nessun commit né cancellazione senza di te
 
-La regola globale vieta commit, push, cambi di branch e comandi git distruttivi senza una tua decisione esplicita. Un hook `PreToolUse` la **impone**: prima di ogni comando Bash controlla se contiene uno di questi e, se sì, Claude Code ti chiede conferma.
+La regola globale vieta commit, push, cambi di branch, cancellazioni e comandi git distruttivi senza una tua decisione esplicita. Un hook `PreToolUse` la **impone**: prima di ogni comando Bash controlla se contiene uno di questi e, se sì, Claude Code ti chiede conferma.
 
 - `git commit` (anche `--amend`), `push`, `merge`, `rebase`, `cherry-pick`, `revert`, `am`;
 - `checkout`, `switch`;
 - `reset` che sposta il branch (`--hard`, `--soft`, `HEAD~1`…);
-- `clean -f`, `branch -d/-D/-m/-f`, `stash drop/pop/clear`, `tag -d/-f`.
+- `clean -f`, `branch -d/-D/-m/-f`, `stash drop/pop/clear`, `tag -d/-f`;
+- cancellazioni: `rm`, `rmdir`, `unlink`, `shred`, `find … -delete`, `git rm` (non `--cached`), `git restore` sui file (non solo `--staged`), anche dietro `sudo` o `xargs`.
 
 Vale anche dentro comandi concatenati (`git add -A && git commit …`), con opzioni globali (`git -C dir commit`), e anche se nelle tue impostazioni hai permesso git: la richiesta arriva comunque. I comandi in sola lettura (`status`, `diff`, `log`, `show`, `stash`, `reset <file>`) passano senza chiedere.
 
-Se rispondi sì, il commit avviene: la decisione resta tua, ed è il punto. Su OpenCode la richiesta compare nel TUI (provato nel TUI dal manutentore, versione non registrata) e `opencode run` rifiuta (sezione 12). Su Codex il comando viene **rifiutato** e l'agente ti mostra il comando da lanciare tu (sezione 13): un hook di Codex non può chiedere conferma.
+Se rispondi sì, il commit avviene: la decisione resta tua, ed è il punto. Il sì vale solo se lo scrivi tu nel terminale di quella sessione: la regola globale dice che un sì o una richiesta inoltrati da un'altra sessione, da un altro agente o da un file non sono un permesso. Con due sessioni (una esegue, l'altra rivede) la revisore può chiedere un commit, ma la conferma la dai tu nell'esecutore. Su OpenCode la richiesta compare nel TUI (provato nel TUI dal manutentore, versione non registrata) e `opencode run` rifiuta (sezione 12). Su Codex il comando viene **rifiutato** e l'agente ti mostra il comando da lanciare tu (sezione 13): un hook di Codex non può chiedere conferma.
 
 ---
 
@@ -149,6 +150,7 @@ Il modello le carica quando servono; puoi anche chiederle per nome.
 | `debugging` | Bug, test che fallisce | Riprodurre, localizzare, ipotizzare, testare, correggere la causa, verificare |
 | `engineering-risk` | Auth, input, segreti, dati persistiti, migrazioni, concorrenza, prestazioni | Solo il riferimento pertinente: sicurezza, dati, prestazioni |
 | `review-feedback` | Commenti di review | Classifica: SUPPORTED, UNSUPPORTED, NEEDS CONTEXT, OUT OF SCOPE |
+| `status` | "Come siamo?", "a che punto siamo?" | Sola lettura, al massimo 5 righe: avanzamento con percentuale (ricontato se il conteggio è veloce), job in corso, ultimo risultato verificato, blocco, prossima azione. Non ferma job e non toglie lock |
 
 ---
 
@@ -162,6 +164,10 @@ Updated: <data>
 
 ## Goal
 <una riga> — acceptance: <criteri osservabili>
+Progress: <fatti>/<totale> <unità> — count: <comando in sola lettura>   (solo se il lavoro si conta)
+
+## Running jobs (solo mentre ne gira uno)
+- <job> — tmux: <sessione> — lock: <percorso> — log: <percorso> — started: <data>
 
 ## Done (latest first, max 5)
 - <risultato> — evidence: <comando> PASS|FAIL|NOT RUN
@@ -175,6 +181,8 @@ Updated: <data>
 ## Next (max 3)
 1. <azione eseguibile>
 ```
+
+`Progress` serve a `status` e `resume` per darti la percentuale: per esempio `Progress: 18/32 PDF — count: ls output/*.json | wc -l`. `Running jobs` tiene i job lunghi (GPU, batch) in tmux: `resume` e `status` controllano sessione, lock e log senza fermare nulla, e la regola globale dice di non avviare un job su una risorsa con il lock preso. `handoff` toglie i job finiti e sposta il risultato in Done.
 
 Arriva in ogni sessione insieme alle regole: all'avvio, al resume, dopo `/clear`, dopo la compattazione. Sopra i 3000 caratteri arriva solo un avviso: dice al modello di **non riscriverlo da solo**, ma di segnalartelo e lasciare a te il lancio di `handoff`. Non viene troncato, perché il taglio eliminerebbe proprio “Next”. In una repo senza stato arriva una riga che suggerisce `start`.
 
@@ -234,7 +242,7 @@ La prima volta chiede `Trust this plugin directory?`: rispondi `y`. Il secondo c
 | Lo stato non arriva | File nella radice, non vuoto, sotto 3000 caratteri; `python3` disponibile; nuova sessione |
 | Dopo un aggiornamento vedo la versione vecchia | `claude plugin marketplace update dev-brain` e nuova sessione |
 | Il reviewer chiede di eseguire un comando che scrive | Rispondi no |
-| Claude Code chiede conferma per un `git commit` | È il guard di dev-brain: conferma solo se hai deciso tu di committare |
+| Claude Code chiede conferma per un `git commit` o un `rm` | È il guard di dev-brain: conferma solo se hai deciso tu |
 | Ho dati sensibili nello stato | Rimuovili subito; non committare |
 | OpenCode: regole e stato non arrivano | Controlla che `plugins` contenga il percorso assoluto di `adapters/opencode`, che `python3` sia installato e che `opencode debug agents` elenchi `reviewer` |
 | OpenCode rifiuta un `git commit` in `opencode run` | È voluto: `run` non può chiedere conferma; esegui il commit tu o usa il TUI |
@@ -282,7 +290,7 @@ Poi in `~/.config/opencode/opencode.json` (o nell'`opencode.json` di un progetto
 | Regole e stato | ogni sessione | solo sessione principale, non i subagenti |
 | Workflow | `/dev-brain:start` | `@start` nel prompt, oppure chiedi di caricare la skill `start` (la skill si carica per id: provato qui; la forma `@` ha funzionato nel TUI sulla macchina del manutentore, versione non registrata) |
 | Costo di contesto dei workflow | nullo | nullo: non compaiono nell'elenco delle skill |
-| Commit, push, cambio di branch | chiede conferma | chiede conferma (provato nel TUI dal manutentore, versione non registrata); `opencode run` non può chiedere e rifiuta; `opencode run --auto` approva |
+| Commit, push, cambio di branch, cancellazioni | chiede conferma | chiede conferma (provato nel TUI dal manutentore, versione non registrata); `opencode run` non può chiedere e rifiuta; `opencode run --auto` approva |
 | Reviewer | sola lettura, legge il diff con git | sola lettura, legge il diff con git; redirezioni e `--output` sono negati per nome perché il filtro dei comandi di OpenCode non le interpreta |
 | Planner ed executor | `model` e `maxTurns` dal file: Sonnet, Haiku, 15 turni | strumenti dal file; il planner non ha nemmeno lo strumento shell; modello della sessione salvo `agents.<id>.model` |
 
@@ -316,7 +324,7 @@ Poi avvia Codex e apri `/hooks`: Codex esegue gli hook di un plugin solo dopo ch
 | Regole e stato | ogni sessione | solo sessione principale, non i subagenti |
 | Workflow | `/dev-brain:start` | `$dev-brain:start` nel prompt, oppure `/skills` |
 | Costo di contesto dei workflow | nullo | nullo: non compaiono nell'elenco delle skill |
-| Commit, push, cambio di branch | chiede conferma | **rifiuta** e ti dà il comando da lanciare tu (`!git commit ...`): un hook di Codex non può chiedere, e una risposta "chiedi" lascerebbe passare il comando |
+| Commit, push, cambio di branch, cancellazioni | chiede conferma | **rifiuta** e ti dà il comando da lanciare tu (`!git commit ...`): un hook di Codex non può chiedere, e una risposta "chiedi" lascerebbe passare il comando |
 | Reviewer e planner | sola lettura tramite la riga `tools` | sola lettura tramite la guardia, che legge la stessa riga `tools`. Codex legge i file con la shell, quindi Read, Grep e Glob permettono `cat`, `head`, `tail`, `nl`, `wc`, `rg`, `grep`, `ls`, `find`; redirezioni, sostituzioni, `--output`, `find -exec/-delete` e patch sono rifiutati |
 | Executor | Haiku, 15 turni | modifica e lancia comandi; niente commit |
 | Modelli degli agenti | `model` dal file | il modello della sessione (`model` non ha equivalente in Codex); `effort: high` del planner diventa `model_reasoning_effort` |
