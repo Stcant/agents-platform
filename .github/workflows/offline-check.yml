@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   pinned:
-    name: Pinned versions (Claude Code 2.1.325, OpenCode 2.3.2)
+    name: Pinned versions (Claude Code 2.1.346, OpenCode 2.5.1)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -34,7 +34,7 @@ jobs:
       # The versions the check was last tested against. Bump them deliberately,
       # together with the "provato su" line in MANUALE.md.
       - name: Install the agents
-        run: npm install --global @anthropic-ai/claude-code@2.1.325 @opencode/cli@2.3.2
+        run: npm install --global @anthropic-ai/claude-code@2.1.346 @opencode/cli@2.5.1
       # OPENCODE makes that check required: a missing binary fails the job.
       - name: Offline check
         env:
