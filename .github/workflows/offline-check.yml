@@ -1,6 +1,6 @@
 name: offline-check
 
-# Runs evals/offline/check.py: the real Claude Code and OpenCode binaries
+# Runs evals/offline/check.py: the real Claude Code, OpenCode and Codex binaries
 # against a local mock model. No secrets, no tokens, no network beyond the
 # package registry. Pull requests test the pinned versions. Pushes to main, the
 # weekly schedule and manual runs also test the newest releases, to see a change early.
@@ -35,10 +35,14 @@ jobs:
       # together with the "provato su" line in MANUALE.md.
       - name: Install the agents
         run: npm install --global @anthropic-ai/claude-code@2.1.346 @opencode/cli@2.5.1
-      # OPENCODE makes that check required: a missing binary fails the job.
+      # Codex is pinned on its own line so its version moves independently of the two above.
+      - name: Install Codex 0.177.4
+        run: npm install --global @openai/codex@0.177.4
+      # OPENCODE and CODEX make those checks required: a missing binary fails the job.
       - name: Offline check
         env:
           OPENCODE: opencode
+          CODEX: codex
         run: python3 evals/offline/check.py
 
   latest:
@@ -55,11 +59,15 @@ jobs:
           node-version: 22
       - name: Install the newest agents
         run: npm install --global @anthropic-ai/claude-code@latest @opencode/cli@latest
+      - name: Install the newest Codex
+        run: npm install --global @openai/codex@latest
       - name: Show the versions under test
         run: |
           claude --version
           opencode --version
+          codex --version
       - name: Offline check
         env:
           OPENCODE: opencode
+          CODEX: codex
         run: python3 evals/offline/check.py

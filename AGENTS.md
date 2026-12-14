@@ -1,6 +1,6 @@
 # Maintaining dev-brain
 
-This repository is a plugin marketplace with one plugin, `dev-brain`, in `core/`, built for Claude Code, with an adapter for OpenCode in `adapters/opencode/`. It is not an application.
+This repository is a plugin marketplace with one plugin, `dev-brain`, in `core/`, built for Claude Code and installable in Codex, with an adapter for OpenCode in `adapters/opencode/`. It is not an application.
 Its primary goal is readable, maintainable code across languages and frameworks. Workflows and saved state support that goal.
 
 ## What belongs where
@@ -9,10 +9,11 @@ Its primary goal is readable, maintainable code across languages and frameworks.
 - `core/skills/` — Agent Skills. User-invoked workflows (`start`, `resume`, `handoff`, `impact`, `learn`, `review`, `plan-exec`) set `disable-model-invocation: true`, so they cost no context until invoked; `debugging`, `engineering-risk`, `review-feedback` are loaded by the model when relevant.
 - `core/agents/` — `reviewer` and `planner` are read-only and `executor` edits but never commits; each file's `tools` line is the enforcement and its `model` line the cost choice (planner Sonnet, executor Haiku). Each agent's description is paid in every session: keep it one sentence.
 - `core/hooks/hooks.json` + `core/bin/dev-brain-context` — inject rules and the project state (3000-character budget).
-- `core/bin/dev-brain-guard` — `PreToolUse` hook that answers "ask" for git commands changing history, branches or the remote; keep its list in sync with the Authorization rules in `core/AGENTS.md`.
+- `core/bin/dev-brain-guard` — `PreToolUse` hook that answers "ask" for git commands changing history, branches or the remote ("deny" on Codex, which cannot ask); keep its list in sync with the Authorization rules in `core/AGENTS.md`. When the host names the running agent it also denies shell commands and edits outside that agent's `tools` line: this is the only per-agent enforcement Codex has.
 - `adapters/opencode/index.ts` — OpenCode has no plugin marketplace, so this one file runs `dev-brain-context` and `dev-brain-guard`, registers `core/skills` and builds every agent in `core/agents/*.md` (prompt and `tools`; `model` and `maxTurns` have no OpenCode equivalent). It holds no rule of its own: change the rule in `core/`, not here. Its one extra line of policy is the denial of redirections for agents whose shell is limited to named commands (the reviewer), which OpenCode's shell matcher does not parse.
+- Codex reads the same marketplace, hooks and skills. `core/skills/*/agents/openai.yaml` is Codex's form of `disable-model-invocation: true`: keep one next to every workflow. `adapters/codex/install-agents` writes `core/agents/*.md` as Codex custom agents, since a Codex plugin cannot bring agents.
 - `core/.claude-plugin/plugin.json` — bump `version` on every change so installed copies refresh. `.claude-plugin/marketplace.json` at the root lists the plugin.
-- `evals/` — scenarios, measured results, and `offline/check.py` with `offline/mock_model.py`, a zero-token check against the real Claude Code and OpenCode binaries. The OpenCode TUI cannot run here; only the maintainer's own trial covers it.
+- `evals/` — scenarios, measured results, and `offline/check.py` with `offline/mock_model.py`, a zero-token check against the real Claude Code, OpenCode and Codex binaries. The OpenCode TUI cannot run here; only the maintainer's own trial covers it.
 
 ## Changing the harness
 
@@ -27,7 +28,7 @@ Never add rules by intuition alone. A rule that the model already follows is pur
 ## Constraints
 
 - All kit content is English. Exception: `MANUALE.md` is the Italian user manual.
-- Runtime dependencies: Claude Code or OpenCode, `python3`, `git`.
-- Skills and rules stay in standard formats (`AGENTS.md`, `SKILL.md`) with no absolute paths, so another agent is supported with an adapter instead of a rewrite. Host-specific code stays limited to `adapters/`.
+- Runtime dependencies: Claude Code, Codex or OpenCode, `python3`, `git`.
+- Skills and rules stay in standard formats (`AGENTS.md`, `SKILL.md`) with no absolute paths, so another agent is supported with an adapter instead of a rewrite. Host-specific code stays limited to `adapters/`, except what a host must find inside the plugin (`core/skills/*/agents/openai.yaml` for Codex).
 - Do not duplicate a rule or template across files: `core/` holds each once.
 - Do not copy project facts (stack, commands, state) from a destination repository into this source repository.

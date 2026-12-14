@@ -6,6 +6,20 @@ A log of decisions and the evidence behind them, newest first. Full run details 
 
 Not measured. Real-model evidence so far: one model per scenario, one run, small synthetic Python fixtures; the no-kit baseline already solved every task. The one measured gain is the review policy (below). Next: the same real tasks with and without the plugin, same model; compare tokens per task, fix iterations, review findings, time to resume after a break. Keep what moves the numbers.
 
+## 2026-12-14 — Codex support, plugin 2.6.0
+
+Asked (user): make the plugin available on Codex. Codex docs (Dec 2026) and the real binary, Codex 0.177.4 against the mock, showed what already works and what does not:
+
+- Works unchanged: `codex plugin marketplace add` reads `.claude-plugin/marketplace.json` (local folder and `Stcant/agents-platform` from GitHub), `codex plugin add dev-brain@dev-brain` installs `core/`, `hooks/hooks.json` runs with `CLAUDE_PLUGIN_ROOT` set, the `SessionStart` output reaches the main session as a developer message and not a subagent, and the skills are listed as `dev-brain:<name>`; `$dev-brain:start` loads a workflow.
+- Plugin hooks run only after the user trusts them in `/hooks`; the check uses `--dangerously-bypass-hook-trust`.
+- Workflows were listed to the model: Codex ignores `disable-model-invocation`. Fix: `agents/openai.yaml` with `policy.allow_implicit_invocation: false` in each workflow; they leave the listing and still load when named.
+- The git guard failed open: Codex parses `permissionDecision: "ask"` but does not support it, marks the hook failed and runs the command (seen as `PreToolUse Failed`; only the default sandbox, where `.git` is read-only, stopped the commit). Fix: under Codex (detected by `PLUGIN_ROOT`, which Claude Code does not set) the guard answers "deny" and tells the model to give the user the command; the user runs it with `!`.
+- A plugin cannot bring agents, and a custom agent file cannot change the sandbox (the 2026-10-25 probe saw a read-only reviewer write). But Codex's `PreToolUse` input names `agent_type` for subagents, and `apply_patch` reaches the hook. Fix: the guard reads the agent's `tools` line from `core/agents` and denies shell commands and patches outside it; Read/Grep/Glob stand for read-only shell commands, since Codex reads files with the shell. `adapters/codex/install-agents` writes the three agents as TOML. Claude Code also sends `agent_type`, so there the guard now refuses first what Claude Code's own permission check refused before; the check accepts either message.
+
+Evidence: `python3 evals/offline/check.py` ALL PASS, 38 checks (11 new for Codex), on Claude Code 2.1.346, OpenCode 2.3.2 and 2.5.1, and Codex 0.177.4, about 16 seconds. The Codex commit/push check runs with sandbox and approvals off, so only the guard stops them. The mock now also speaks the Responses API (`/responses`, including Codex's freeform `apply_patch`).
+
+Limits: no real model; the `/hooks` trust review and the Codex TUI are NOT RUN. The reviewer's read-only rule on Codex holds only through the guard: if the user does not trust the hooks, there is no guard at all. Codex agents use the session's model (no `model` mapping). Updating via `codex plugin marketplace upgrade` from GitHub is NOT RUN; re-adding a newer version from a local marketplace was.
+
 ## 2026-12-14 — CI pins moved to the newest releases
 
 The pull-request job tested Claude Code 2.1.325 and OpenCode 2.3.2; newer releases existed (the weekly `latest` job passed on 2026-12-07). Pins moved to Claude Code 2.1.346 and OpenCode 2.5.1, the newest on npm on 2026-12-14, with the "provato su" line in MANUALE and the README. No change to `core/`, so no plugin version bump.

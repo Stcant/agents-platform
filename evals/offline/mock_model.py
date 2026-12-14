@@ -1,7 +1,7 @@
 """Local model endpoint that records requests and replays scripted replies.
 
-Speaks two wire formats: Anthropic Messages (Claude Code) and OpenAI chat completions
-(OpenCode, `/chat/completions`).
+Speaks three wire formats: Anthropic Messages (Claude Code), OpenAI chat completions
+(OpenCode, `/chat/completions`) and OpenAI Responses (Codex, `/responses`).
 
 Requests that offer tools are agent-loop calls: each one pops the first scripted step
 whose optional "when" / "unless" text matches the request, either
@@ -9,6 +9,7 @@ whose optional "when" / "unless" text matches the request, either
 Nothing reaches a real provider.
 """
 import json
+import re
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -35,7 +36,12 @@ class MockModel:
                 with mock.lock:
                     mock.requests.append(body)
                     step = mock.next_step(body)
-                (self._chat if path.endswith("/chat/completions") else self._reply)(body, step)
+                if path.endswith("/chat/completions"):
+                    self._chat(body, step)
+                elif path.endswith("/responses"):
+                    self._responses(body, step)
+                else:
+                    self._reply(body, step)
 
             def _json(self, payload):
                 data = json.dumps(payload).encode()
@@ -72,6 +78,33 @@ class MockModel:
                 ])
                 self.wfile.write(b"data: [DONE]\n\n")
                 self.wfile.flush()
+
+            def _responses(self, body, step):
+                number = len(mock.requests)
+                if "tool" in step:
+                    # Codex names a spawned agent at run time: "<agent_id>" stands for the last one.
+                    ids = re.findall(r'agent_id\\*":\\*"([^"\\]+)', json.dumps(body))
+                    step = {**step, "args": json.loads(json.dumps(step["args"]).replace("<agent_id>", ids[-1] if ids else ""))}
+                    item = {"type": "function_call", "id": f"fc_{number}", "call_id": f"call_{number}",
+                            "name": step["tool"], "arguments": json.dumps(step["args"]), "status": "completed"}
+                    if "namespace" in step:
+                        item["namespace"] = step["namespace"]
+                elif "custom" in step:   # a freeform tool, such as Codex's apply_patch
+                    item = {"type": "custom_tool_call", "id": f"ctc_{number}", "call_id": f"call_{number}",
+                            "name": step["custom"], "input": step["input"], "status": "completed"}
+                else:
+                    item = {"type": "message", "id": f"msg_{number}", "role": "assistant", "status": "completed",
+                            "content": [{"type": "output_text", "text": step["text"], "annotations": []}]}
+                response = {"id": f"resp_{number}", "object": "response", "model": body.get("model", "mock"),
+                            "status": "completed", "output": [item],
+                            "usage": {"input_tokens": 1, "output_tokens": 1, "total_tokens": 2,
+                                      "input_tokens_details": {"cached_tokens": 0},
+                                      "output_tokens_details": {"reasoning_tokens": 0}}}
+                self._sse([
+                    ("response.created", {"type": "response.created", "response": {**response, "status": "in_progress", "output": []}}),
+                    ("response.output_item.done", {"type": "response.output_item.done", "output_index": 0, "item": item}),
+                    ("response.completed", {"type": "response.completed", "response": response}),
+                ])
 
             def _reply(self, body, step):
                 if "tool" in step:
