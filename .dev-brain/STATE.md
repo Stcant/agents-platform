@@ -5,11 +5,11 @@ Updated: 2026-12-14
 Plugin (Claude Code and Codex, plus an OpenCode adapter) for readable, maintainable code at the lowest context cost — acceptance: installs from GitHub with two commands, every claim backed by `evals/` evidence, measured benefit on real tasks.
 
 ## Done (latest first, max 5)
-- Plugin 2.6.0 merged (PR #16): Codex support (same marketplace; guard denies on Codex and enforces agent tool lines; agents via `adapters/codex/install-agents`) — evidence: check ALL PASS, 38 checks, Codex 0.177.4; CI green
+- Plugin 2.6.1: `claude plugin validate --strict` passes (author, marketplace description) and runs in CI on every PR — evidence: both validate runs exit 0, a skill without description fails; check ALL PASS, 38 checks
+- Plugin 2.6.0 merged (PR #16): Codex support (same marketplace, guard denies under Codex, agents via adapter) — evidence: check ALL PASS, 38 checks on Codex 0.177.4
 - CI pins moved to Claude Code 2.1.346 and OpenCode 2.5.1 (newest on 2026-12-14) — evidence: `OPENCODE=opencode python3 evals/offline/check.py` ALL PASS, 27 checks
 - Plugin 2.5.2 merged (PR #14): files the result depends on stay in the repo (scratchpad/temp only for probes) — evidence: check ALL PASS on Claude Code 2.1.325 and OpenCode 2.3.2
 - Plugin 2.5.1 merged (PR #13): over-budget state notice tells the model not to rewrite the state itself — evidence: check ALL PASS, the oversized-state checks fail against the old wording
-- Plugin 2.5.0 merged (PR #12): `planner` (Sonnet, read-only), `executor` (Haiku, cannot commit), workflow `plan-exec` — evidence: check ALL PASS, 27 checks; six mutations each FAIL the intended check
 
 ## In progress / blockers
 - Benefit of the rules on real code — status: NOT RUN; `claude plugin eval` (with/without plugin) would measure it but needs the user's credentials and tokens

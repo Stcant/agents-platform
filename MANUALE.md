@@ -1,6 +1,6 @@
 # dev-brain — Manuale d'uso
 
-> Manuale utente in italiano; il resto del kit è in inglese. Versione 2026-12-14, plugin 2.6.0, provato su Claude Code 2.1.346, OpenCode 2.5.1 e Codex 0.177.4. Indipendente dal provider del modello.
+> Manuale utente in italiano; il resto del kit è in inglese. Versione 2026-12-14, plugin 2.6.1, provato su Claude Code 2.1.346, OpenCode 2.5.1 e Codex 0.177.4. Indipendente dal provider del modello.
 
 ## Avvio rapido
 
