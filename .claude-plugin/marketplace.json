@@ -1,6 +1,7 @@
 {
   "name": "dev-brain",
   "owner": { "name": "Stcant" },
+  "description": "dev-brain: rules, project state, workflows and a read-only reviewer for readable, maintainable code.",
   "plugins": [
     {
       "name": "dev-brain",

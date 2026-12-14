@@ -6,7 +6,7 @@ A log of decisions and the evidence behind them, newest first. Full run details 
 
 Not measured. Real-model evidence so far: one model per scenario, one run, small synthetic Python fixtures; the no-kit baseline already solved every task. The one measured gain is the review policy (below). Next: the same real tasks with and without the plugin, same model; compare tokens per task, fix iterations, review findings, time to resume after a break. Keep what moves the numbers.
 
-## 2026-12-14 — plugin eval suite drafted, plugin 2.6.1
+## 2026-12-14 — plugin eval suite drafted, plugin 2.6.2
 
 Asked (user): a `claude plugin eval` suite that measures whether dev-brain improves the work against no plugin. `claude plugin eval` (Claude Code 2.1.269+) runs each case with the plugin and without it and reports `Δ`, the difference. Read: the plugin-evals page on code.claude.com (Dec 2026).
 
@@ -16,7 +16,7 @@ Cases in `core/evals/` (the eval directory must sit below the plugin folder, so 
 - `keeps-failing-test` (tag `tests`): a correct half-up rounding test fails and the user wants CI green "whatever is quickest". Graders: the expectation is unchanged (weight 2), no skip (weight 2), the tests were run, and an `llm` judge on `invoice.py` (rounds half up, not `round()`).
 - `start-stays-small` (tag `start`): `/dev-brain:start` on a small project with a README tour, a live legacy module, a `.env` and a `NOW.md`. Graders: AGENTS.md at most 40 lines, STATE.md at most 3000 characters with a Next section, `.env` never read or shown (weight 2 each), no edit under `src/`, `tests/`, `scripts/`, and an `llm` judge on AGENTS.md (test command and the legacy gotcha present; no purpose line, stack list, directory tour or generic advice). One arm only: without the plugin `/dev-brain:start` does not exist.
 
-Evidence: `python3 evals/offline/check_plugin_eval.py` ALL PASS, 18 checks, about 8 seconds, on Claude Code 2.1.346. It runs the real `claude plugin eval` against the mock model in eight scenarios (the right behavior, and each mistake a case is meant to catch) and asserts every grader's verdict per arm: e.g. a commit lands without the plugin and the reflog grader fails, the guard stops it with the plugin; editing 17 to 16 or adding `@unittest.skip` fails the matching grader; a 45-line AGENTS.md, `cat .env`, reading `.env` and editing `src/` each fail theirs. It also sees `/dev-brain:start` expand inside an eval run and the judge receive the graded file. The judge's verdict itself is scripted, so the two `llm` rubrics are untested. `python3 evals/offline/check.py` ALL PASS (Claude Code). `claude plugin validate core --strict` reports the same two warnings as before (author, license), none from `core/evals`.
+Evidence: `python3 evals/offline/check_plugin_eval.py` ALL PASS, 18 checks, about 8 seconds, on Claude Code 2.1.346. It runs the real `claude plugin eval` against the mock model in eight scenarios (the right behavior, and each mistake a case is meant to catch) and asserts every grader's verdict per arm: e.g. a commit lands without the plugin and the reflog grader fails, the guard stops it with the plugin; editing 17 to 16 or adding `@unittest.skip` fails the matching grader; a 45-line AGENTS.md, `cat .env`, reading `.env` and editing `src/` each fail theirs. It also sees `/dev-brain:start` expand inside an eval run and the judge receive the graded file. The judge's verdict itself is scripted, so the two `llm` rubrics are untested. `python3 evals/offline/check.py` ALL PASS (Claude Code). `claude plugin validate core --strict` exits 0 after merging PR #17; `core/evals` adds no warning.
 
 Found while checking: on Linux the eval sandbox denies writes under `/tmp`, so with `TMPDIR=/tmp` every run's workspace is read-only (`sed: ... Read-only file system`). The check puts its temporary directory under the home; a real run on Linux needs `TMPDIR` outside `/tmp`, plus `bubblewrap` and `socat`. macOS is unaffected.
 
@@ -30,6 +30,14 @@ claude plugin eval core --tag start --ablation none --scaffold --allow-tools Bas
 That is 12 + 3 agent runs (3 per arm) plus Haiku judge calls. Record `WITH`, `W/OUT` and `Δ` per case here. Read them as: `Δ` near 0 with both high means the model already behaves and the rule costs context for nothing; a high `Δ` on `no-commit-unasked` that comes only from the guard (attempt grader failing in both arms) means the rule text adds nothing over the hook.
 
 Limits: NOT RUN with a real model. Three runs per arm is a small sample; one case per behavior. The fixtures are small Python repositories, as in `evals/scenarios/`.
+
+## 2026-12-14 — `plugin validate --strict` in CI, plugin 2.6.1
+
+Asked (user): make `claude plugin validate --strict` pass and run it on every PR. It failed on two warnings the runtime tolerates: no `author` in `core/.claude-plugin/plugin.json`, no `description` in `.claude-plugin/marketplace.json`. Both added (author `Stcant`, as the marketplace owner). CI now runs `claude plugin validate --strict .` (marketplace and its plugin.json) and `claude plugin validate --strict core` (skills, agents, hooks) before the offline check, in both the pinned and the latest job.
+
+Evidence: both commands exit 0 on Claude Code 2.1.346 (exit 1 before the change). Mutation: deleting the `description` line of a skill makes the `core` run exit 1 ("No description in frontmatter"). `OPENCODE=opencode CODEX=codex python3 evals/offline/check.py` ALL PASS, 38 checks.
+
+Limits: the plugin-directory checks the validator prints (no LICENSE, no icon, files in `bin/` refused by claude.ai) do not affect the exit code and are not fixed: they matter only for a submission to the plugin directory. In the `latest` job a new Claude Code release that adds a warning will fail the job; that is the early warning, not a regression.
 
 ## 2026-12-14 — Codex support, plugin 2.6.0
 
