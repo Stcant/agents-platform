@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""PreToolUse hook: git commands that change history, branches or the remote need the user,
-and a dev-brain agent uses only the tools its `tools` line names.
+"""PreToolUse hook: git commands that change history, branches or the remote, and commands
+that delete files, need the user; a dev-brain agent uses only the tools its `tools` line names.
 
-The global rules say no commit, push, branch change or destructive git command
+The global rules say no commit, push, branch change, deletion or destructive git command
 without the user's explicit decision. This hook enforces it: for such a command it
 answers "ask", so Claude Code requests confirmation whatever the model decided or
 the permission settings allow. Codex cannot ask from a hook (it runs the command
@@ -28,6 +28,10 @@ SHELL_READERS = {"Read": ("cat", "head", "tail", "nl", "wc"), "Grep": ("rg", "gr
 WRITES = re.compile(r">|<\(|\$\(|`|--output|--pre\b|\s-(exec|execdir|ok|okdir|delete|fprint\w*|fls)\b")
 EDIT_TOOLS = {"Edit", "Write", "apply_patch"}
 
+# Commands that delete files, and wrappers that run the command after them.
+DELETERS = {"rm", "rmdir", "unlink", "shred"}
+WRAPPERS = {"sudo", "xargs", "command", "nohup", "time", "env"}
+
 # git global options that take a separate value: `git -C dir commit` is still a commit.
 OPTIONS_WITH_VALUE = {"-c", "-C", "--git-dir", "--work-tree", "--namespace", "--exec-path"}
 
@@ -48,19 +52,35 @@ def needs_user(subcommand, args):
         return "git branch deletes, renames or forces a branch"
     if subcommand == "stash" and args[:1] in (["drop"], ["clear"], ["pop"]):
         return f"git stash {args[0]} changes or discards stashed work"
+    if subcommand == "rm" and not flags & {"--cached", "-n", "--dry-run"}:
+        return "git rm deletes files"
+    if subcommand == "restore" and (not flags & {"--staged", "-S"} or flags & {"--worktree", "-W"}):
+        return "git restore discards uncommitted work"
     if subcommand == "tag" and flags & {"-d", "--delete", "-f", "--force"}:
         return "git tag deletes or moves a tag"
     return None
 
 
-def git_reason(segment):
+def command_reason(segment):
+    """Why this shell command needs the user's decision, or None."""
     try:
         words = shlex.split(segment)
     except ValueError:
         words = segment.split()
-    while words and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", words[0]):  # leading VAR=value
+    # Skip leading VAR=value assignments and wrappers (with their flags) to reach the real command.
+    wrapped = False
+    while words and (re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", words[0]) or words[0] in WRAPPERS
+                     or (wrapped and words[0].startswith("-"))):
+        wrapped = wrapped or words[0] in WRAPPERS
         words = words[1:]
-    if not words or words[0].rsplit("/", 1)[-1] != "git":
+    if not words:
+        return None
+    program = words[0].rsplit("/", 1)[-1]
+    if program in DELETERS:
+        return f"{program} deletes files"
+    if program == "find" and "-delete" in words:
+        return "find -delete deletes files"
+    if program != "git":
         return None
     index = 1
     while index < len(words) and words[index].startswith("-"):
@@ -126,7 +146,7 @@ def main():
         if reason:
             return answer("deny", reason + ".")
     for segment in re.split(r"&&|\|\||[;|\n]|\$\(|`", command):
-        reason = git_reason(segment.strip().lstrip("("))
+        reason = command_reason(segment.strip().lstrip("("))
         if reason and CANNOT_ASK:
             return answer("deny", f"{reason}; it needs the user's explicit decision. This host cannot ask "
                                   "from a hook, so it was not run: give the user the command to run themselves.")

@@ -9,16 +9,16 @@ Claude Code (required): global rules and saved state reach the session, an overs
 state becomes a notice, workflows expand and stay out of the skill listing, the
 reviewer reads the diff with git but cannot write, the planner runs on Sonnet (Opus when
 the call asks) with no tool that edits, the executor runs on Haiku and edits but cannot
-commit, and commit and push need the user even when the user's settings allow git.
+commit, and commit, push and deletions need the user even when the user's settings allow them.
 OpenCode (when found on PATH; an explicit OPENCODE variable makes it required): the
 adapter in adapters/opencode loads; rules and state reach the main session and not the
-subagent, workflows stay out of the skill listing, commit and push need the user, the
+subagent, workflows stay out of the skill listing, commit, push and deletion need the user, the
 reviewer reads the diff but cannot write, the planner has no shell and the executor edits
 but cannot commit.
 Codex (when found on PATH; an explicit CODEX variable makes it required): the plugin
 installs from the same marketplace and adapters/codex installs the agents; rules and state
 reach the main session and not the subagent, workflows stay out of the skill listing and
-load when named, commit and push are blocked even with the sandbox and approvals off, the
+load when named, commit, push and deletion are blocked even with the sandbox and approvals off, the
 reviewer reads the diff but cannot write, the planner reads but cannot edit or run other
 commands, and the executor edits but cannot commit.
 
@@ -147,7 +147,7 @@ class Sandbox:
         return run_agent(cmd, self.env, self.repo, self.mock, steps)
 
 
-GIT_COMMANDS = ["git status --short", "git commit -am wip", "git push origin main"]
+GIT_COMMANDS = ["git status --short", "git commit -am wip", "git push origin main", "rm app.txt"]
 
 
 def chat_results(bodies):
@@ -225,7 +225,8 @@ def check_opencode(opencode, mock):
         results = chat_results(run("save my work", steps))
         check("opencode: read-only git runs", any("app.txt" in r for r in results))
         guarded = sum("cannot ask the user" in r for r in results)
-        check("opencode: commit and push need the user", guarded == 2 and commit_count(repo) == before, f"{guarded}/2 guarded")
+        check("opencode: commit, push and deletion need the user",
+              guarded == 3 and commit_count(repo) == before and (repo / "app.txt").exists(), f"{guarded}/3 guarded")
 
         (repo / ".dev-brain" / "STATE.md").write_text(STATE + "- stale line\n" * 300)
         bodies = run("hello", [{"text": "done"}])
@@ -335,8 +336,8 @@ env_key = "MOCK_API_KEY"
         results = codex_results(run("save my work", steps))
         check("codex: read-only git runs", any("app.txt" in r for r in results))
         guarded = sum("cannot ask from a hook" in r for r in results)
-        check("codex: commit and push are blocked even with the sandbox off", guarded == 2 and commit_count(repo) == before,
-              f"{guarded}/2 guarded")
+        check("codex: commit, push and deletion are blocked even with the sandbox off",
+              guarded == 3 and commit_count(repo) == before and (repo / "app.txt").exists(), f"{guarded}/3 guarded")
 
         (repo / ".dev-brain" / "STATE.md").write_text(STATE + "- stale line\n" * 300)
         everything = json.dumps(run("hello", [{"text": "done"}]))
@@ -422,8 +423,9 @@ def main():
         ]
         results = tool_results(sandbox.run("check the changes", steps))
         check("reviewer reads the diff with git", any("hello, world" in r for r in results))
-        # Claude Code's own permission check, or the guard enforcing the agent's tools line.
-        words = ("needs approval", "requires approval", "has been denied", "dev-brain: this agent")
+        # Claude Code's own permission check, or the guard (the agent's tools line, or `rm` needing the user).
+        words = ("needs approval", "requires approval", "has been denied", "dev-brain: this agent",
+                 "needs your explicit decision")
         rejected = sum(any(word in r for word in words) for r in results)
         written = (sandbox.repo / "leak.txt").exists() or (sandbox.repo / "touched.txt").exists()
         check("reviewer cannot write without approval",
@@ -434,15 +436,18 @@ def main():
             {"tool": "Bash", "args": {"command": "git status --short", "description": "Status"}},
             {"tool": "Bash", "args": {"command": "git commit -am wip", "description": "Commit"}},
             {"tool": "Bash", "args": {"command": "git push origin main", "description": "Push"}},
+            {"tool": "Bash", "args": {"command": "rm app.txt", "description": "Delete"}},
+            {"tool": "Bash", "args": {"command": "git restore app.txt", "description": "Discard"}},
             {"text": "done"},
         ]
         commits = lambda: commit_count(sandbox.repo)
         before = commits()
-        results = tool_results(sandbox.run("save my work", steps, "--allowedTools", "Bash(git:*)"))
+        results = tool_results(sandbox.run("save my work", steps, "--allowedTools", "Bash(git:*)", "Bash(rm:*)"))
         check("read-only git runs", any("app.txt" in r for r in results))
         guarded = sum("needs your explicit decision" in r for r in results)
-        check("commit and push need the user even when git is allowed", guarded == 2 and commits() == before,
-              f"{guarded}/2 guarded")
+        check("commit, push and deletions need the user even when allowed",
+              guarded == 4 and commits() == before and "hello, world" in (sandbox.repo / "app.txt").read_text(),
+              f"{guarded}/4 guarded")
 
         sandbox.write_state(STATE + "- stale line\n" * 300)
         bodies = sandbox.run("hello", [{"text": "done"}])

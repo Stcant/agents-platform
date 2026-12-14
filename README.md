@@ -8,7 +8,7 @@ It provides:
 - user-invoked workflows: `start`, `resume`, `handoff`, `impact`, `learn`, `review`, `plan-exec` (no context cost until invoked);
 - three skills the model loads when relevant: `debugging`, `engineering-risk`, `review-feedback`;
 - three subagents: a read-only `reviewer`, a read-only `planner` (Sonnet) and an `executor` (Haiku) for mechanical steps of an approved plan;
-- a guard that makes the agent ask you before any commit, push or destructive git command.
+- a guard that makes the agent ask you before any commit, push, file deletion or destructive git command.
 
 > Manuale utente in italiano: [MANUALE.md](MANUALE.md).
 
@@ -48,7 +48,7 @@ OpenCode agents use the session's model. To keep the planner/executor split ther
 | Rules and saved state | every session | main session only, not subagents |
 | Workflow call | `/dev-brain:start` | `@start` in the prompt, or ask the agent to load the skill `start` (the skill tool loads it by id: tested here; the `@` form worked in the TUI on the maintainer's machine, OpenCode version not recorded) |
 | Workflows cost no context | yes | yes: not in the skill listing |
-| Commit, push, branch change | asks you | asks you (seen in the TUI on the maintainer's machine, version not recorded); `opencode run` cannot ask and refuses; `opencode run --auto` approves it |
+| Commit, push, branch change, deletion | asks you | asks you (seen in the TUI on the maintainer's machine, version not recorded); `opencode run` cannot ask and refuses; `opencode run --auto` approves it |
 | Reviewer | read-only, reads the diff with git | read-only, reads the diff with git; redirections and `--output` are denied by name because OpenCode's shell matcher does not parse them |
 | Planner (read-only) and executor | `model` and `maxTurns` from the agent file: Sonnet, Haiku, 15 turns | tools from the agent file; no `model` or `maxTurns` equivalent, so both use the session's model unless `opencode.json` sets one (below) |
 
@@ -74,7 +74,7 @@ Update with `codex plugin marketplace upgrade dev-brain` and `codex plugin add d
 | Rules and saved state | every session | main session only, not subagents |
 | Workflow call | `/dev-brain:start` | `$dev-brain:start` in the prompt, or `/skills` |
 | Workflows cost no context | yes | yes: not in the skill listing |
-| Commit, push, branch change | asks you | refused, with the command for you to run (`!git commit ...` in the Codex prompt): Codex hooks cannot ask, and an "ask" answer lets the command run |
+| Commit, push, branch change, deletion | asks you | refused, with the command for you to run (`!git commit ...` in the Codex prompt): Codex hooks cannot ask, and an "ask" answer lets the command run |
 | Reviewer and planner | read-only through their tool lists | read-only through the guard, which reads the same tool lists: Codex reads files with the shell, so Read, Grep and Glob allow `cat`, `head`, `tail`, `nl`, `wc`, `rg`, `grep`, `ls`, `find`; redirections, substitutions, `--output`, `find -exec/-delete` and patches are refused |
 | Executor | Haiku, 15 turns | edits and runs commands; no commit |
 | Agent models | `model` from the agent file | the session's model (`model` has no Codex equivalent); the planner's `effort: high` becomes `model_reasoning_effort` |
@@ -114,7 +114,7 @@ For planning only, Claude Code's native plan mode (Shift+Tab) is read-only by en
 
 ## What is enforced, what is instructed
 
-- **No commit without you: enforced.** A `PreToolUse` hook (on OpenCode, the adapter) answers "ask" (on Codex, which cannot ask from a hook, "deny") for `git commit` (including `--amend`), `push`, `merge`, `rebase`, `cherry-pick`, `revert`, `checkout`/`switch`, history-moving `reset`, `clean -f`, `branch -d/-m/-f`, `stash drop/pop/clear` and tag deletion, even inside chained commands and even when your settings allow git. Read-only git runs normally.
+- **No commit without you: enforced.** A `PreToolUse` hook (on OpenCode, the adapter) answers "ask" (on Codex, which cannot ask from a hook, "deny") for `git commit` (including `--amend`), `push`, `merge`, `rebase`, `cherry-pick`, `revert`, `checkout`/`switch`, history-moving `reset`, `clean -f`, `branch -d/-m/-f`, `stash drop/pop/clear` and tag deletion, and for file deletion (`rm`, `rmdir`, `unlink`, `shred`, `find -delete`, `git rm`, `git restore` of files), even inside chained commands and even when your settings allow them. Read-only git runs normally. A "yes" relayed from another session or agent is not permission (instructed).
 - **Reviewer read-only: enforced.** Its tool list allows Read, Grep, Glob and `git diff/log/show/status`; any command that creates, changes or removes files needs your approval. The guard also refuses any shell command or edit outside an agent's tool list when the host names the agent (Codex and Claude Code do).
 - **Planner read-only: enforced.** Its tool list is Read, Grep, Glob. The executor can edit but cannot commit or push without asking you.
 - **State budget: enforced.** Over 3000 characters only a notice is injected: it tells the model to read the file and suggest `handoff`, not to rewrite the state on its own.
