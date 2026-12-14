@@ -6,6 +6,14 @@ A log of decisions and the evidence behind them, newest first. Full run details 
 
 Not measured. Real-model evidence so far: one model per scenario, one run, small synthetic Python fixtures; the no-kit baseline already solved every task. The one measured gain is the review policy (below). Next: the same real tasks with and without the plugin, same model; compare tokens per task, fix iterations, review findings, time to resume after a break. Keep what moves the numbers.
 
+## 2026-12-14 — CI pins moved to the newest releases
+
+The pull-request job tested Claude Code 2.1.325 and OpenCode 2.3.2; newer releases existed (the weekly `latest` job passed on 2026-12-07). Pins moved to Claude Code 2.1.346 and OpenCode 2.5.1, the newest on npm on 2026-12-14, with the "provato su" line in MANUALE and the README. No change to `core/`, so no plugin version bump.
+
+Evidence: `OPENCODE=opencode python3 evals/offline/check.py` ALL PASS, 27 checks (16 Claude Code 2.1.346, 11 OpenCode 2.5.1), locally.
+
+Limits: mock model only, as before; the OpenCode TUI on 2.5.1 is NOT RUN.
+
 ## 2026-12-13 — deliverables stay in the repository, plugin 2.5.2
 
 Observed (user, repeatedly): the agent sometimes left work the result depended on in the scratchpad or `/tmp`. Claude Code tells the agent to use its scratchpad for temporary files, which is right for throwaway probes, but there was no rule for files the result depends on. Outside the repository they are not versioned, `review` cannot see them (the reviewer reads the repository with git), and the scratchpad is cleared with the session.
