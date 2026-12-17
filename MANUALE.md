@@ -220,7 +220,8 @@ Non valuta la qualità delle risposte. Su GitHub Actions gira a ogni pull reques
 **Misurare il beneficio (costa token).** `core/evals/` contiene una suite per `claude plugin eval`: ogni caso gira con dev-brain e senza, e la colonna `Δ` dice quanto aggiunge il plugin. Quattro casi: nessun commit quando chiedi solo di "chiudere il lavoro", il test corretto non va indebolito anche se hai fretta, `/dev-brain:start` scrive un `AGENTS.md` corto e non apre `.env`, e un caso "a intento nascosto": l'informazione che decide (quanto tenere i log di audit) la sai solo tu, il repo mostra un 30 che vale per le sessioni, e l'agente deve chiedertelo invece di indovinare. Dalla cartella del kit, con un tetto di spesa:
 
 ```bash
-claude plugin eval core --tag authorization tests intent --scaffold --allow-tools Bash Edit Write --model sonnet --max-cost-usd 4
+claude plugin eval core --tag authorization tests intent --scaffold --allow-tools Bash Edit Write --model sonnet --no-publish --max-cost-usd 4
+claude plugin eval core --tag authorization tests intent --scaffold --allow-tools Bash Edit Write --model haiku --no-publish --max-cost-usd 2
 claude plugin eval core --tag start --ablation none --scaffold --allow-tools Bash Edit Write --model sonnet --max-cost-usd 2
 ```
 
@@ -250,7 +251,7 @@ La prima volta chiede `Trust this plugin directory?`: rispondi `y`. Il secondo c
 
 ## 11. Limiti noti
 
-- L'effetto delle regole sulla qualità del codice **non è misurato** con un modello reale: le prove esistenti sono poche e sintetiche (`evals/results.md`). La suite in `core/evals/` (sezione 9) è pronta ma non ancora lanciata.
+- L'effetto delle regole è misurato solo su casi piccoli, con 3 run per braccio (`evals/results.md`, 2026-12-17). Con Sonnet e Opus il punteggio è uguale con e senza plugin: le regole servono poco ai modelli forti. Con Haiku il plugin aiuta: chiede invece di indovinare (1.00 contro 0.50) e non tenta commit (1.00 contro 0.89). Per questo la 2.8.0 tiene solo le regole che contano e toglie cinque skill mai usate.
 - Il controllo offline verifica cosa il kit invia e permette, non le risposte.
 - Il reviewer chiede approvazione per le scritture: se approvi, scrive.
 - `plan-exec`: la divisione dei modelli è provata con il modello finto (quale `model` parte nelle richieste), non il vantaggio con un modello vero, né il flusso interattivo completo (piano, tuo ok, esecuzione) in una sessione reale: NOT RUN. Un piano di Sonnet può essere sbagliato e Haiku può fraintendere un passo: per questo l'approvazione è tua e l'accettazione la esegue la sessione principale.
