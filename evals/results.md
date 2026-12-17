@@ -17,6 +17,8 @@ Real run (user's DGX, Sonnet, Pro login, 2026-12-17): with 1.00, without 1.00, �
 
 Real run with Haiku (same day, same machine): with 0.83, without 0.50, Δ +0.33, 3 runs per arm, $0.04. The regex grader failed in 3/3 runs without the plugin and 1/3 with it: `audit.py` used the 30 or the session window. The judge passed every run, so in the failing runs Haiku asked and still wrote the 30 into the code; the rubric does not catch "asks but guesses anyway", the regex does. First case with a positive Δ, but 3 runs per arm is small: repeat with `--runs 10` before crediting the rule.
 
+Real run with Opus (same day): with 1.00, without 1.00, Δ 0.00, 3 runs per arm, $0.73. Like Sonnet, Opus asks and leaves the 30 out with or without the plugin: the gain, if real, is on weaker models only.
+
 
 Command:
 
