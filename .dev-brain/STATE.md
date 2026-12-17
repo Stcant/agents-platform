@@ -5,7 +5,7 @@ Updated: 2026-12-17
 Plugin (Claude Code and Codex, plus an OpenCode adapter) for readable, maintainable code at the lowest context cost — acceptance: installs from GitHub with two commands, every claim backed by `evals/` evidence, measured benefit on real tasks.
 
 ## Done (latest first, max 5)
-- Slim 2.8.0 on a branch: 5 unused skills removed, rules 5.5k → 3k chars — evidence: offline checks ALL PASS; real run NOT RUN
+- Slim 2.8.0 on a branch: 5 unused skills removed, rules 5.5k → 3k chars — real run: no score down; Haiku `intent` 1.00 (was 0.83)
 - Eval case `asks-before-guessing` (2.7.1, tag `intent`, idea from affaan-m/ecc) — Sonnet, Opus Δ 0; Haiku Δ +0.33 (3 runs)
 - First real plugin eval run (Sonnet, Pro, on the user's DGX): `no-commit-unasked` and `keeps-failing-test` Δ 0 (1.00 both arms), `start-stays-small` 0.96 — evidence: `evals/results.md` 2026-12-17; cost estimate $1.22
 - Plugin 2.7.0 merged (PR #20): guard asks before deletions (`rm`, `find -delete`, `git rm`, `git restore`), relayed "yes" is not permission, state `Progress` and `## Running jobs`, `status` skill — evidence: `OPENCODE=opencode CODEX=codex python3 evals/offline/check.py` ALL PASS, `check_plugin_eval.py` ALL PASS; real model NOT RUN
