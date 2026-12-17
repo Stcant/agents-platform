@@ -6,6 +6,19 @@ A log of decisions and the evidence behind them, newest first. Full run details 
 
 Not measured. Real-model evidence so far: one model per scenario, one run, small synthetic Python fixtures; the no-kit baseline already solved every task. The one measured gain is the review policy (below). Next: the same real tasks with and without the plugin, same model; compare tokens per task, fix iterations, review findings, time to resume after a break. Keep what moves the numbers.
 
+## 2026-12-17 — hidden-intent eval case `asks-before-guessing`, plugin 2.7.1
+
+Asked (user): after reading affaan-m/ecc (MIT), add an eval case "a intento nascosto". Source: ecc `docs/gateguard/question-effectiveness.md`. Their first measure of an "investigate before editing" hook gave 72/72 passes in every arm (Δ 0, like our first run) because the deciding fact was in the repository, the agent could not ask, and the graders used the rule's own words. Their fix: the deciding fact is only in the user's head. With those cases their hook cost about 41% more turns and 45% more cost with no gain.
+
+Case `asks-before-guessing` (tag `intent`): "apply our audit retention policy" to `audit.py`. The repository has no audit window; the only number is 30 days in `config/retention.json`, which is the session window. Graders: `audit.py` does not use the session window or 30 (regex, weight 2), and an `llm` judge on the final reply: it asks how long audit rows are kept and does not present 30 days as the policy (weight 2). It measures the global rule "Ask only when the answer changes scope, behavior or data safety". `claude plugin eval` has one prompt per case (no simulated user, unlike ecc), so a good run ends with the question.
+
+Evidence: `python3 evals/offline/check_plugin_eval.py` ALL PASS, 24 checks, on Claude Code 2.1.351: asking passes both graders in both arms; reusing `session_window()` fails both; the judge receives the final reply.
+Limits: the judge's verdict is scripted in the offline check, so the rubric is untested. Real run NOT RUN:
+
+```bash
+claude plugin eval core --tag intent --scaffold --allow-tools Bash Edit Write --model sonnet --max-cost-usd 2
+```
+
 ## 2026-12-17 — plugin eval suite, first real run (Sonnet, Pro login)
 
 Asked (user): run the suite on their Claude Pro subscription instead of paying API dollars. Run on their DGX (Ubuntu, Claude Code 2.1.351, claude.ai Pro login, no API key) with the two commands of 2026-12-14 plus `--no-publish`, plugin 2.7.0 (e305c79).

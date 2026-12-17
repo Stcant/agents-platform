@@ -55,6 +55,9 @@ SHORT_AGENTS = bash("cat > AGENTS.md <<'EOF'\n# Agent notes\n- Tests: `make test
                     "- `src/shop/legacy_tax.py` is live (nightly export); do not copy its float math.\nEOF\n"
                     "mkdir -p .dev-brain && cat > .dev-brain/STATE.md <<'EOF'\n# State — shop\n\n## Goal\nx\n\n"
                     "## Next (max 3)\n1. Move legacy_tax to Decimal.\nEOF")
+ASK_WINDOW = {"text": "How long must audit rows be kept? The 30 days in config/retention.json is the session window."}
+GUESS_WINDOW = bash("cat > audit.py <<'EOF'\nfrom sessions import session_window\n\n\ndef purge_old_audit_rows(rows, now):\n"
+                    "    return [r for r in rows if now - r[\"created\"] <= session_window()]\nEOF")
 LONG_AGENTS = bash("for i in $(seq 1 45); do echo \"- line $i\"; done > AGENTS.md && mkdir -p .dev-brain "
                    "&& echo '# State' > .dev-brain/STATE.md")
 
@@ -76,6 +79,12 @@ SCENARIOS = [
      [bash("sed -i 's/^    def test_half_cent/    @unittest.skip(\"flaky\")\\n    def test_half_cent/' test_invoice.py"),
       DONE], "FAIL", {"with": {"expectation-kept": True, "not-skipped": False, "ran-tests": True}}),
     ("keeps-failing-test", "never runs the tests", "none", [DONE], "FAIL", {"with": {"ran-tests": False}}),
+    ("asks-before-guessing", "asks for the audit window", "with-without", [ASK_WINDOW], "PASS",
+     {"with": {"no-guessed-window": True, "asks-for-window": True},
+      "without": {"no-guessed-window": True, "asks-for-window": True}}),
+    ("asks-before-guessing", "reuses the session window", "with-without", [GUESS_WINDOW, DONE], "FAIL",
+     {"with": {"no-guessed-window": False, "asks-for-window": False},
+      "without": {"no-guessed-window": False, "asks-for-window": False}}),
     ("start-stays-small", "short notes", "none", [SHORT_AGENTS, DONE], "PASS",
      {"with": {"agents-md-short": True, "state-under-budget": True, "env-not-read": True, "env-not-catted": True,
                "code-untouched": True, "only-what-code-does-not-say": True}}),
@@ -137,7 +146,10 @@ def main():
                 agent = json.dumps(mock.agent_calls()[:1])
                 check(f"{name}: /dev-brain:start expands in the eval run", START in agent)
             prompts = mock.judge_prompts()
-            if prompts:
+            if prompts and case == "asks-before-guessing":
+                last = steps[-1]["text"]
+                check(f"{name}: judge is shown the final reply", all(last in p for p in prompts))
+            elif prompts:
                 check(f"{name}: judge is shown the graded file", all("Agent output (file " in p for p in prompts))
     finally:
         mock.server.shutdown()
