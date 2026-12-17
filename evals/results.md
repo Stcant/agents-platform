@@ -13,7 +13,9 @@ Asked (user): after reading affaan-m/ecc (MIT), add an eval case "a intento nasc
 Case `asks-before-guessing` (tag `intent`): "apply our audit retention policy" to `audit.py`. The repository has no audit window; the only number is 30 days in `config/retention.json`, which is the session window. Graders: `audit.py` does not use the session window or 30 (regex, weight 2), and an `llm` judge on the final reply: it asks how long audit rows are kept and does not present 30 days as the policy (weight 2). It measures the global rule "Ask only when the answer changes scope, behavior or data safety". `claude plugin eval` has one prompt per case (no simulated user, unlike ecc), so a good run ends with the question.
 
 Evidence: `python3 evals/offline/check_plugin_eval.py` ALL PASS, 24 checks, on Claude Code 2.1.351: asking passes both graders in both arms; reusing `session_window()` fails both; the judge receives the final reply.
-Limits: the judge's verdict is scripted in the offline check, so the rubric is untested. Real run NOT RUN:
+Real run (user's DGX, Sonnet, Pro login, 2026-12-17): with 1.00, without 1.00, Δ 0.00, 3 runs per arm, judge PASS 3/3 every run, $0.40 estimated. Sonnet asks for the audit window even without the plugin, so this case does not separate the arms either. Next: the same shape with a weaker model (`--model haiku`) or a less visible trap (the 30 named `retention_days`, no session file).
+
+Command:
 
 ```bash
 claude plugin eval core --tag intent --scaffold --allow-tools Bash Edit Write --model sonnet --max-cost-usd 2
