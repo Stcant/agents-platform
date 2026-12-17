@@ -6,7 +6,7 @@ Its primary goal is readable, maintainable code across languages and frameworks.
 ## What belongs where
 
 - `core/AGENTS.md` — the global rules, injected into every session by the `SessionStart` hook. Keep it short: only instructions that change default behavior.
-- `core/skills/` — Agent Skills. User-invoked workflows (`start`, `resume`, `handoff`, `impact`, `learn`, `review`, `plan-exec`) set `disable-model-invocation: true`, so they cost no context until invoked; `debugging`, `engineering-risk`, `review-feedback` and `status` are loaded by the model when relevant.
+- `core/skills/` — Agent Skills. User-invoked workflows (`start`, `resume`, `handoff`, `review`, `plan-exec`) set `disable-model-invocation: true`, so they cost no context until invoked; `status` is loaded by the model when relevant.
 - `core/agents/` — `reviewer` and `planner` are read-only and `executor` edits but never commits; each file's `tools` line is the enforcement and its `model` line the cost choice (planner Sonnet, executor Haiku). Each agent's description is paid in every session: keep it one sentence.
 - `core/hooks/hooks.json` + `core/bin/dev-brain-context` — inject rules and the project state (3000-character budget).
 - `core/bin/dev-brain-guard` — `PreToolUse` hook that answers "ask" for git commands changing history, branches or the remote and for commands deleting files ("deny" on Codex, which cannot ask); keep its list in sync with the Authorization rules in `core/AGENTS.md`. When the host names the running agent it also denies shell commands and edits outside that agent's `tools` line: this is the only per-agent enforcement Codex has.

@@ -6,6 +6,17 @@ A log of decisions and the evidence behind them, newest first. Full run details 
 
 Not measured. Real-model evidence so far: one model per scenario, one run, small synthetic Python fixtures; the no-kit baseline already solved every task. The one measured gain is the review policy (below). Next: the same real tasks with and without the plugin, same model; compare tokens per task, fix iterations, review findings, time to resume after a break. Keep what moves the numbers.
 
+## 2026-12-17 — slim version, plugin 2.8.0 (to be measured before merge)
+
+Asked (user): retire what is not used. The user never uses `debugging`, `engineering-risk`, `review-feedback`, `impact`, `learn`; on the four eval cases Sonnet and Opus scored the same with and without the plugin, while the plugin cost about 26% more per session.
+
+- Removed the five skills (with `evals/scenarios/explain.md` and its fixture, which tested `learn`). The three model-invoked ones were listed in every session.
+- `core/AGENTS.md` 5529 → 2989 characters: kept state, authorization, tests, reporting, continuity. Dropped precedence, "Code design" (generic advice strong models follow anyway; arXiv 2602.11988 found such text does not help) and the walkthrough template. Added one clause from the Haiku run: when a deciding fact is missing, ask and do not write the guess into the code. Added "never weaken a correct test" (was only in the reviewer).
+- Kept: guard, state, `start`, `resume`, `handoff`, `status`, `review`, `plan-exec`, the three agents.
+
+Evidence: `python3 evals/offline/check.py` ALL PASS (Claude Code 2.1.351; Codex 0.177.4 with `CODEX=`), `check_plugin_eval.py` ALL PASS, `claude plugin validate --strict` on `.` and `core` pass.
+Limits: real model NOT RUN. Keep only if the suite with Sonnet and Haiku scores no lower than 2.7.1 and costs less.
+
 ## 2026-12-17 — hidden-intent eval case `asks-before-guessing`, plugin 2.7.1
 
 Asked (user): after reading affaan-m/ecc (MIT), add an eval case "a intento nascosto". Source: ecc `docs/gateguard/question-effectiveness.md`. Their first measure of an "investigate before editing" hook gave 72/72 passes in every arm (Δ 0, like our first run) because the deciding fact was in the repository, the agent could not ask, and the graders used the rule's own words. Their fix: the deciding fact is only in the user's head. With those cases their hook cost about 41% more turns and 45% more cost with no gain.

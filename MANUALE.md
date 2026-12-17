@@ -1,6 +1,6 @@
 # dev-brain — Manuale d'uso
 
-> Manuale utente in italiano; il resto del kit è in inglese. Versione 2026-12-17, plugin 2.7.1, provato su Claude Code 2.1.346, OpenCode 2.5.1 e Codex 0.177.4. Indipendente dal provider del modello.
+> Manuale utente in italiano; il resto del kit è in inglese. Versione 2026-12-17, plugin 2.8.0, provato su Claude Code 2.1.346, OpenCode 2.5.1 e Codex 0.177.4. Indipendente dal provider del modello.
 
 ## Avvio rapido
 
@@ -23,7 +23,7 @@ Da lì: `resume` a inizio sessione → lavoro → `review` → `handoff` a fine 
 
 Un plugin per Claude Code, installabile anche in Codex (sezione 13), con un adattatore per OpenCode (sezione 12). Fa tre cose:
 
-1. **Regole globali** in ogni sessione: soluzione più semplice e completa, idiomi del progetto, una sola fonte per ogni regola di business, errori mai nascosti, tutto ciò da cui dipende il risultato dentro la repo (scratchpad e `/tmp` solo per prove usa e getta), niente commit né cancellazioni senza la tua decisione (e un sì inoltrato da un'altra sessione non vale), controlli riportati come PASS / FAIL / NOT RUN.
+1. **Regole globali** in ogni sessione: chiedere invece di indovinare quando manca un dato che decide, test corretti mai indeboliti, tutto ciò da cui dipende il risultato dentro la repo (scratchpad e `/tmp` solo per prove usa e getta), niente commit né cancellazioni senza la tua decisione (e un sì inoltrato da un'altra sessione non vale), controlli riportati come PASS / FAIL / NOT RUN.
 2. **Continuità**: lo stato del progetto (`.dev-brain/STATE.md`) arriva in ogni sessione, anche dopo `/clear` e dopo la compattazione.
 3. **Workflow e subagenti**: procedure ripetibili per adottare una repo, riprendere, chiudere, analizzare l'impatto, capire un flusso, fare review in sola lettura e pianificare con un modello e far eseguire a uno più economico.
 
@@ -90,8 +90,6 @@ Si invocano con `/dev-brain:<nome>`. Il testo dopo il nome è l'argomento. Non c
 | `start` | Prima adozione | `AGENTS.md`, stato |
 | `resume` | Inizio sessione: riconcilia lo stato con git e codice, controlla avanzamento e job in corso senza fermarli, riporta obiettivo, avanzamento, job, ultimo risultato verificato, blocchi, una prossima azione | No |
 | `handoff` | Fine lavoro: riscrive lo stato con evidenza fresca (massimo 5 “Done”, 3 “Next”, meno di 3000 caratteri), ricalcola `Progress` e toglie i job finiti | Stato |
-| `impact <modifica>` | Prima di toccare codice condiviso: consumatori, contratti, test, incognite (OBSERVED / INFERRED / UNKNOWN) | No |
-| `learn <area>` | Capire un flusso o uno stack: catena reale di file e simboli, ordine di lettura | No |
 | `review [scope]` | Prima di committare: delega al reviewer tutte le modifiche non committate | No |
 | `plan-exec <compito>` | Modifica non banale: il planner (Sonnet, sola lettura) propone i passi, tu approvi, poi l'executor (Haiku) fa i passi meccanici | Codice, solo dopo il tuo ok |
 
@@ -147,9 +145,6 @@ Il modello le carica quando servono; puoi anche chiederle per nome.
 
 | Skill | Quando | Metodo |
 | --- | --- | --- |
-| `debugging` | Bug, test che fallisce | Riprodurre, localizzare, ipotizzare, testare, correggere la causa, verificare |
-| `engineering-risk` | Auth, input, segreti, dati persistiti, migrazioni, concorrenza, prestazioni | Solo il riferimento pertinente: sicurezza, dati, prestazioni |
-| `review-feedback` | Commenti di review | Classifica: SUPPORTED, UNSUPPORTED, NEEDS CONTEXT, OUT OF SCOPE |
 | `status` | "Come siamo?", "a che punto siamo?" | Sola lettura, al massimo 5 righe: avanzamento con percentuale (ricontato se il conteggio è veloce), job in corso, ultimo risultato verificato, blocco, prossima azione. Non ferma job e non toglie lock |
 
 ---

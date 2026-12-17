@@ -5,8 +5,8 @@ A Claude Code plugin, also installable in Codex and with an adapter for OpenCode
 It provides:
 - global engineering rules, injected into every session;
 - the project's saved state, injected within a 3000-character budget;
-- user-invoked workflows: `start`, `resume`, `handoff`, `impact`, `learn`, `review`, `plan-exec` (no context cost until invoked);
-- four skills the model loads when relevant: `debugging`, `engineering-risk`, `review-feedback`, and `status` (a quick read-only answer to "where are we?": progress, running jobs, next action);
+- user-invoked workflows: `start`, `resume`, `handoff`, `review`, `plan-exec` (no context cost until invoked);
+- one skill the model loads when relevant: `status` (a quick read-only answer to "where are we?": progress, running jobs, next action);
 - three subagents: a read-only `reviewer`, a read-only `planner` (Sonnet) and an `executor` (Haiku) for mechanical steps of an approved plan;
 - a guard that makes the agent ask you before any commit, push, file deletion or destructive git command.
 
@@ -101,8 +101,6 @@ Ask the agent to implement or fix what you need. The rules already apply; the wo
 | `/dev-brain:start` | First adoption of a repository (see above) |
 | `/dev-brain:resume` | Start of a session: reconciles the saved state with git and the code, checks progress and running jobs read-only |
 | `/dev-brain:handoff` | End of meaningful work: rewrites the state with verified results and next actions, recounts progress, drops finished jobs |
-| `/dev-brain:impact <change>` | Before editing shared code: callers, contracts, tests, unknowns |
-| `/dev-brain:learn <area>` | Explain a real flow or an unfamiliar stack |
 | `/dev-brain:review [scope]` | Review all uncommitted changes through the read-only reviewer, which reads the diff itself with git |
 | `/dev-brain:plan-exec <task>` | Non-trivial change (several files, refactor, new feature): the read-only planner (Sonnet) returns numbered steps, you approve, then `[MECHANICAL]` steps go one by one to the executor (Haiku) and `[LOGIC]` steps stay in your session. Add `deep` for an Opus plan |
 
