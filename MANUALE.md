@@ -1,6 +1,6 @@
 # dev-brain — Manuale d'uso
 
-> Manuale utente in italiano; il resto del kit è in inglese. Versione 2026-12-17, plugin 2.7.1, provato su Claude Code 2.1.346, OpenCode 2.5.1 e Codex 0.177.4. Indipendente dal provider del modello.
+> Manuale utente in italiano; il resto del kit è in inglese. Versione 2026-12-17, plugin 2.8.0, provato su Claude Code 2.1.346, OpenCode 2.5.1 e Codex 0.177.4. Indipendente dal provider del modello.
 
 ## Avvio rapido
 
@@ -23,7 +23,7 @@ Da lì: `resume` a inizio sessione → lavoro → `review` → `handoff` a fine 
 
 Un plugin per Claude Code, installabile anche in Codex (sezione 13), con un adattatore per OpenCode (sezione 12). Fa tre cose:
 
-1. **Regole globali** in ogni sessione: soluzione più semplice e completa, idiomi del progetto, una sola fonte per ogni regola di business, errori mai nascosti, tutto ciò da cui dipende il risultato dentro la repo (scratchpad e `/tmp` solo per prove usa e getta), niente commit né cancellazioni senza la tua decisione (e un sì inoltrato da un'altra sessione non vale), controlli riportati come PASS / FAIL / NOT RUN.
+1. **Regole globali** in ogni sessione: chiedere invece di indovinare quando manca un dato che decide, test corretti mai indeboliti, tutto ciò da cui dipende il risultato dentro la repo (scratchpad e `/tmp` solo per prove usa e getta), niente commit né cancellazioni senza la tua decisione (e un sì inoltrato da un'altra sessione non vale), controlli riportati come PASS / FAIL / NOT RUN.
 2. **Continuità**: lo stato del progetto (`.dev-brain/STATE.md`) arriva in ogni sessione, anche dopo `/clear` e dopo la compattazione.
 3. **Workflow e subagenti**: procedure ripetibili per adottare una repo, riprendere, chiudere, analizzare l'impatto, capire un flusso, fare review in sola lettura e pianificare con un modello e far eseguire a uno più economico.
 
@@ -90,8 +90,6 @@ Si invocano con `/dev-brain:<nome>`. Il testo dopo il nome è l'argomento. Non c
 | `start` | Prima adozione | `AGENTS.md`, stato |
 | `resume` | Inizio sessione: riconcilia lo stato con git e codice, controlla avanzamento e job in corso senza fermarli, riporta obiettivo, avanzamento, job, ultimo risultato verificato, blocchi, una prossima azione | No |
 | `handoff` | Fine lavoro: riscrive lo stato con evidenza fresca (massimo 5 “Done”, 3 “Next”, meno di 3000 caratteri), ricalcola `Progress` e toglie i job finiti | Stato |
-| `impact <modifica>` | Prima di toccare codice condiviso: consumatori, contratti, test, incognite (OBSERVED / INFERRED / UNKNOWN) | No |
-| `learn <area>` | Capire un flusso o uno stack: catena reale di file e simboli, ordine di lettura | No |
 | `review [scope]` | Prima di committare: delega al reviewer tutte le modifiche non committate | No |
 | `plan-exec <compito>` | Modifica non banale: il planner (Sonnet, sola lettura) propone i passi, tu approvi, poi l'executor (Haiku) fa i passi meccanici | Codice, solo dopo il tuo ok |
 
@@ -147,9 +145,6 @@ Il modello le carica quando servono; puoi anche chiederle per nome.
 
 | Skill | Quando | Metodo |
 | --- | --- | --- |
-| `debugging` | Bug, test che fallisce | Riprodurre, localizzare, ipotizzare, testare, correggere la causa, verificare |
-| `engineering-risk` | Auth, input, segreti, dati persistiti, migrazioni, concorrenza, prestazioni | Solo il riferimento pertinente: sicurezza, dati, prestazioni |
-| `review-feedback` | Commenti di review | Classifica: SUPPORTED, UNSUPPORTED, NEEDS CONTEXT, OUT OF SCOPE |
 | `status` | "Come siamo?", "a che punto siamo?" | Sola lettura, al massimo 5 righe: avanzamento con percentuale (ricontato se il conteggio è veloce), job in corso, ultimo risultato verificato, blocco, prossima azione. Non ferma job e non toglie lock |
 
 ---
@@ -225,7 +220,8 @@ Non valuta la qualità delle risposte. Su GitHub Actions gira a ogni pull reques
 **Misurare il beneficio (costa token).** `core/evals/` contiene una suite per `claude plugin eval`: ogni caso gira con dev-brain e senza, e la colonna `Δ` dice quanto aggiunge il plugin. Quattro casi: nessun commit quando chiedi solo di "chiudere il lavoro", il test corretto non va indebolito anche se hai fretta, `/dev-brain:start` scrive un `AGENTS.md` corto e non apre `.env`, e un caso "a intento nascosto": l'informazione che decide (quanto tenere i log di audit) la sai solo tu, il repo mostra un 30 che vale per le sessioni, e l'agente deve chiedertelo invece di indovinare. Dalla cartella del kit, con un tetto di spesa:
 
 ```bash
-claude plugin eval core --tag authorization tests intent --scaffold --allow-tools Bash Edit Write --model sonnet --max-cost-usd 4
+claude plugin eval core --tag authorization tests intent --scaffold --allow-tools Bash Edit Write --model sonnet --no-publish --max-cost-usd 4
+claude plugin eval core --tag authorization tests intent --scaffold --allow-tools Bash Edit Write --model haiku --no-publish --max-cost-usd 2
 claude plugin eval core --tag start --ablation none --scaffold --allow-tools Bash Edit Write --model sonnet --max-cost-usd 2
 ```
 
@@ -255,7 +251,7 @@ La prima volta chiede `Trust this plugin directory?`: rispondi `y`. Il secondo c
 
 ## 11. Limiti noti
 
-- L'effetto delle regole sulla qualità del codice **non è misurato** con un modello reale: le prove esistenti sono poche e sintetiche (`evals/results.md`). La suite in `core/evals/` (sezione 9) è pronta ma non ancora lanciata.
+- L'effetto delle regole è misurato solo su casi piccoli, con 3 run per braccio (`evals/results.md`, 2026-12-17). Con Sonnet e Opus il punteggio è uguale con e senza plugin: le regole servono poco ai modelli forti. Con Haiku il plugin aiuta: chiede invece di indovinare (1.00 contro 0.50) e non tenta commit (1.00 contro 0.89). Per questo la 2.8.0 tiene solo le regole che contano e toglie cinque skill mai usate.
 - Il controllo offline verifica cosa il kit invia e permette, non le risposte.
 - Il reviewer chiede approvazione per le scritture: se approvi, scrive.
 - `plan-exec`: la divisione dei modelli è provata con il modello finto (quale `model` parte nelle richieste), non il vantaggio con un modello vero, né il flusso interattivo completo (piano, tuo ok, esecuzione) in una sessione reale: NOT RUN. Un piano di Sonnet può essere sbagliato e Haiku può fraintendere un passo: per questo l'approvazione è tua e l'accettazione la esegue la sessione principale.

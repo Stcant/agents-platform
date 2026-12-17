@@ -50,7 +50,7 @@ WORKFLOWS = {
     "review": "Review the current changes by delegating",
     "plan-exec": "Plan and carry out the task",
 }
-HIDDEN = ("start", "resume", "handoff", "impact", "learn", "review", "plan-exec")   # disable-model-invocation
+HIDDEN = ("start", "resume", "handoff", "review", "plan-exec")   # disable-model-invocation
 PLANNER, EXECUTOR = "You are a planner", "You execute exactly one step"   # first words of core/agents/*.md
 STATE = """# State — fixture
 Updated: 2026-01-01 · Branch: main
@@ -209,7 +209,7 @@ def check_opencode(opencode, mock):
               bool(child) and not any(RULES in system_text(b) or STATE_MARK in system_text(b) for b in child))
         text = json.dumps(main[0]) if main else ""
         check("opencode: workflows stay out of the skill listing",
-              "<id>debugging</id>" in text and not any(f"<id>{name}</id>" in text for name in HIDDEN))
+              "<id>status</id>" in text and not any(f"<id>{name}</id>" in text for name in HIDDEN))
         check("opencode: reviewer reads the diff with git", any("hello, world" in r for r in results))
         rejected = sum(any(word in r for word in ("rejected", "denied", "not allowed")) for r in results)
         check("opencode: reviewer cannot write (>, --output, rm, substitution)",
@@ -321,7 +321,7 @@ env_key = "MOCK_API_KEY"
               bool(child) and not any(RULES in json.dumps(b) or STATE_MARK in json.dumps(b) for b in child))
         text = json.dumps(main[0]) if main else ""
         check("codex: workflows stay out of the skill listing",
-              "dev-brain:debugging:" in text and not any(f"dev-brain:{name}:" in text for name in HIDDEN))
+              "dev-brain:status:" in text and not any(f"dev-brain:{name}:" in text for name in HIDDEN))
         check("codex: reviewer reads the diff with git", any("hello, world" in r for r in results))
         rejected = sum("blocked by PreToolUse hook" in r for r in results)
         check("codex: reviewer cannot write (>, --output, rm, substitution, patch)",
@@ -405,7 +405,7 @@ def main():
         check("global rules in the system prompt", RULES in system)
         check("saved state in the system prompt", STATE_MARK in system)
         check("workflows stay out of the skill listing (zero context cost)",
-              "dev-brain:debugging" in everything and "dev-brain:status" in everything
+              "dev-brain:status" in everything
               and not any(re.search(rf"dev-brain:{name}(?![\w-])", everything) for name in HIDDEN))
         for name, marker in WORKFLOWS.items():
             bodies = sandbox.run(f"/dev-brain:{name}", [{"text": "done"}])
