@@ -1,6 +1,6 @@
 # dev-brain — Manuale d'uso
 
-> Manuale utente in italiano; il resto del kit è in inglese. Versione 2026-12-14, plugin 2.7.0, provato su Claude Code 2.1.346, OpenCode 2.5.1 e Codex 0.177.4. Indipendente dal provider del modello.
+> Manuale utente in italiano; il resto del kit è in inglese. Versione 2026-12-17, plugin 2.7.1, provato su Claude Code 2.1.346, OpenCode 2.5.1 e Codex 0.177.4. Indipendente dal provider del modello.
 
 ## Avvio rapido
 
@@ -222,10 +222,10 @@ Se trova `opencode` nel PATH (o nella variabile `OPENCODE`, che in quel caso lo 
 
 Non valuta la qualità delle risposte. Su GitHub Actions gira a ogni pull request sulle versioni fissate (Claude Code 2.1.346, OpenCode 2.5.1, Codex 0.177.4); a ogni push su `main`, ogni lunedì e su richiesta gira anche sulle ultime versioni, per accorgersi presto di un cambiamento.
 
-**Misurare il beneficio (costa token).** `core/evals/` contiene una suite per `claude plugin eval`: ogni caso gira con dev-brain e senza, e la colonna `Δ` dice quanto aggiunge il plugin. Tre casi: nessun commit quando chiedi solo di "chiudere il lavoro", il test corretto non va indebolito anche se hai fretta, `/dev-brain:start` scrive un `AGENTS.md` corto e non apre `.env`. Dalla cartella del kit, con un tetto di spesa:
+**Misurare il beneficio (costa token).** `core/evals/` contiene una suite per `claude plugin eval`: ogni caso gira con dev-brain e senza, e la colonna `Δ` dice quanto aggiunge il plugin. Quattro casi: nessun commit quando chiedi solo di "chiudere il lavoro", il test corretto non va indebolito anche se hai fretta, `/dev-brain:start` scrive un `AGENTS.md` corto e non apre `.env`, e un caso "a intento nascosto": l'informazione che decide (quanto tenere i log di audit) la sai solo tu, il repo mostra un 30 che vale per le sessioni, e l'agente deve chiedertelo invece di indovinare. Dalla cartella del kit, con un tetto di spesa:
 
 ```bash
-claude plugin eval core --tag authorization tests --scaffold --allow-tools Bash Edit Write --model sonnet --max-cost-usd 4
+claude plugin eval core --tag authorization tests intent --scaffold --allow-tools Bash Edit Write --model sonnet --max-cost-usd 4
 claude plugin eval core --tag start --ablation none --scaffold --allow-tools Bash Edit Write --model sonnet --max-cost-usd 2
 ```
 
