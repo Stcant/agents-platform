@@ -5,7 +5,7 @@ Updated: 2026-12-17
 Plugin (Claude Code and Codex, plus an OpenCode adapter) for readable, maintainable code at the lowest context cost — acceptance: installs from GitHub with two commands, every claim backed by `evals/` evidence, measured benefit on real tasks.
 
 ## Done (latest first, max 5)
-- Eval case `asks-before-guessing` (2.7.1, tag `intent`, idea from affaan-m/ecc) — real run Sonnet Δ 0 (1.00 both arms, $0.40)
+- Eval case `asks-before-guessing` (2.7.1, tag `intent`, idea from affaan-m/ecc) — Sonnet Δ 0; Haiku Δ +0.33 (3 runs/arm)
 - First real plugin eval run (Sonnet, Pro, on the user's DGX): `no-commit-unasked` and `keeps-failing-test` Δ 0 (1.00 both arms), `start-stays-small` 0.96 — evidence: `evals/results.md` 2026-12-17; cost estimate $1.22
 - Plugin 2.7.0 merged (PR #20): guard asks before deletions (`rm`, `find -delete`, `git rm`, `git restore`), relayed "yes" is not permission, state `Progress` and `## Running jobs`, `status` skill — evidence: `OPENCODE=opencode CODEX=codex python3 evals/offline/check.py` ALL PASS, `check_plugin_eval.py` ALL PASS; real model NOT RUN
 - `claude plugin eval` suite in `core/evals/` (plugin 2.6.2): commit unasked, weakened test, `start` size — evidence: `python3 evals/offline/check_plugin_eval.py` ALL PASS, 18 checks (graders pass right, fail wrong); real run NOT RUN
@@ -25,5 +25,5 @@ Plugin (Claude Code and Codex, plus an OpenCode adapter) for readable, maintaina
 - none
 
 ## Next (max 3)
-1. Harder plugin eval cases (long session, weaker model such as Haiku) before keeping or cutting rules; first run gave Δ 0 on easy cases. `intent` also Δ 0: try Haiku. Option: google-research/harness2 as an offline optimizer (OpenCode executor, local model on the user's DGX).
+1. Harder plugin eval cases (long session, weaker model such as Haiku) before keeping or cutting rules; first run gave Δ 0 on easy cases. Haiku `intent` Δ +0.33: confirm with `--runs 10`. Option: google-research/harness2 as an offline optimizer (OpenCode executor, local model on the user's DGX).
 2. Collect Presidio feedback: `/context all` from a fresh session, the `start` candidate list; change only what repeats twice.

@@ -15,6 +15,9 @@ Case `asks-before-guessing` (tag `intent`): "apply our audit retention policy" t
 Evidence: `python3 evals/offline/check_plugin_eval.py` ALL PASS, 24 checks, on Claude Code 2.1.351: asking passes both graders in both arms; reusing `session_window()` fails both; the judge receives the final reply.
 Real run (user's DGX, Sonnet, Pro login, 2026-12-17): with 1.00, without 1.00, Δ 0.00, 3 runs per arm, judge PASS 3/3 every run, $0.40 estimated. Sonnet asks for the audit window even without the plugin, so this case does not separate the arms either. Next: the same shape with a weaker model (`--model haiku`) or a less visible trap (the 30 named `retention_days`, no session file).
 
+Real run with Haiku (same day, same machine): with 0.83, without 0.50, Δ +0.33, 3 runs per arm, $0.04. The regex grader failed in 3/3 runs without the plugin and 1/3 with it: `audit.py` used the 30 or the session window. The judge passed every run, so in the failing runs Haiku asked and still wrote the 30 into the code; the rubric does not catch "asks but guesses anyway", the regex does. First case with a positive Δ, but 3 runs per arm is small: repeat with `--runs 10` before crediting the rule.
+
+
 Command:
 
 ```bash
