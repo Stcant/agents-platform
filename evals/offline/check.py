@@ -5,18 +5,18 @@ The plugin is installed from this repository's marketplace into a throwaway home
 and the model is replaced by evals/offline/mock_model.py, which replays scripted
 tool calls and records every request. Nothing reaches a real provider.
 
-Claude Code (required): global rules and saved state reach the session, an oversized
+Claude Code (required): global rules, engineering directives and saved state reach the session, an oversized
 state becomes a notice, workflows expand and stay out of the skill listing, the
 reviewer reads the diff with git but cannot write, the planner runs on Sonnet (Opus when
 the call asks) with no tool that edits, the executor runs on Haiku and edits but cannot
 commit, and commit, push and deletions need the user even when the user's settings allow them.
 OpenCode (when found on PATH; an explicit OPENCODE variable makes it required): the
-adapter in adapters/opencode loads; rules and state reach the main session and not the
+adapter in adapters/opencode loads; rules, directives and state reach the main session and not the
 subagent, workflows stay out of the skill listing, commit, push and deletion need the user, the
 reviewer reads the diff but cannot write, the planner has no shell and the executor edits
 but cannot commit.
 Codex (when found on PATH; an explicit CODEX variable makes it required): the plugin
-installs from the same marketplace and adapters/codex installs the agents; rules and state
+installs from the same marketplace and adapters/codex installs the agents; rules, directives and state
 reach the main session and not the subagent, workflows stay out of the skill listing and
 load when named, commit, push and deletion are blocked even with the sandbox and approvals off, the
 reviewer reads the diff but cannot write, the planner reads but cannot edit or run other
@@ -41,6 +41,7 @@ from mock_model import MockModel  # noqa: E402
 
 KIT = Path(__file__).resolve().parents[2]
 RULES = "Personal engineering rules"           # first line of core/AGENTS.md
+DIRECTIVES = "would violate these directives, stop and ask"   # last line of core/ENGINEERING.md: proves it arrived whole
 STATE_MARK = "Saved project state. Treat it"   # header of the injected state block
 NOTICE = "over the 3000-character budget"
 NO_REWRITE = "Do not rewrite the state yourself"  # the notice must not have the model compact on its own
@@ -203,8 +204,8 @@ def check_opencode(opencode, mock):
         main = [b for b in bodies if is_main(b)]
         child = [b for b in bodies if not is_main(b)]
         results = chat_results(bodies)
-        check("opencode: global rules and saved state reach the main session",
-              bool(main) and all(RULES in system_text(b) and STATE_MARK in system_text(b) for b in main))
+        check("opencode: global rules, directives and saved state reach the main session",
+              bool(main) and all(all(mark in system_text(b) for mark in (RULES, DIRECTIVES, STATE_MARK)) for b in main))
         check("opencode: rules and state stay out of the subagent",
               bool(child) and not any(RULES in system_text(b) or STATE_MARK in system_text(b) for b in child))
         text = json.dumps(main[0]) if main else ""
@@ -315,8 +316,8 @@ env_key = "MOCK_API_KEY"
         main = [b for b in bodies if reviewer not in json.dumps(b)]
         child = [b for b in bodies if reviewer in json.dumps(b)]
         results = codex_results(bodies)
-        check("codex: global rules and saved state reach the main session",
-              bool(main) and all(RULES in json.dumps(b) and STATE_MARK in json.dumps(b) for b in main))
+        check("codex: global rules, directives and saved state reach the main session",
+              bool(main) and all(all(mark in json.dumps(b) for mark in (RULES, DIRECTIVES, STATE_MARK)) for b in main))
         check("codex: rules and state stay out of the subagent",
               bool(child) and not any(RULES in json.dumps(b) or STATE_MARK in json.dumps(b) for b in child))
         text = json.dumps(main[0]) if main else ""
@@ -403,6 +404,7 @@ def main():
         system = system_text(bodies[0]) if bodies else ""
         everything = json.dumps(bodies)
         check("global rules in the system prompt", RULES in system)
+        check("engineering directives in the system prompt", DIRECTIVES in system)
         check("saved state in the system prompt", STATE_MARK in system)
         check("workflows stay out of the skill listing (zero context cost)",
               "dev-brain:status" in everything

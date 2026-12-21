@@ -6,6 +6,19 @@ A log of decisions and the evidence behind them, newest first. Full run details 
 
 Partly measured (2026-12-17, 3 runs per arm, small synthetic cases): Sonnet and Opus score the same with and without the plugin; Haiku scores higher with it (asks instead of guessing 1.00 vs 0.50, no commit attempt 1.00 vs 0.89). The other measured gain is the review policy (below). Next: the same real tasks with and without the plugin, same model; compare tokens per task, fix iterations, review findings, time to resume after a break. Keep what moves the numbers.
 
+## 2026-12-21 — mandatory engineering directives, plugin 2.9.0
+
+Asked (user, "it is mandatory", "you must integrate all of them"): the agent must follow their engineering directives whenever it develops code. This is the user's standard, not a rule added by intuition, so it was not gated on a measured gain; it brings back, in full, the "Code design" text that 2.8.0 dropped.
+
+- `core/ENGINEERING.md`: all of it, translated to English (kit language): role, SOLID, DRY/KISS/YAGNI, composition, Demeter, separation of concerns, fail fast, least astonishment, clean code, architecture, testing, security, performance, maintainability, the six-step mandatory workflow with the self-review questions, the ten anti-patterns, the expected output, and "stop and ask" when a requirement is ambiguous or violates them. Two readings made to fit the existing rules: opportunistic refactoring stays inside the code already being changed (wider refactors are proposed first, as in `core/AGENTS.md`), and atomic commits apply when the user decides to commit. "Show the code" became "the key excerpts when the diff is large". "Least Astonity" read as least astonishment.
+- Injected by its own `SessionStart` hook, `core/bin/dev-brain-directives`. Found here: Claude Code 2.1.353 replaces a hook context above about 10,000 characters with a 2 KB preview and a file path; rules, directives and the fixture state in one hook came to 9.9 KB and lost both the directives and the state. Two hooks keep each under the limit (rules plus a full 3000-character state about 6.3k; directives 6.75k). The OpenCode adapter runs both scripts; Codex uses the same `hooks.json`.
+- Subagents get no session hooks, so `review` and `plan-exec` pass the directives verbatim to `reviewer`, `planner` and `executor`. The reviewer reports violations as maintenance findings (it no longer ignores naming); the planner returns a Design section (principles and trade-offs) and the tests to add.
+- Cost: about 1700 more tokens per main session (6750 characters).
+- Docs (asked by the user: slimmer, better organized, all in English with no Italian in any Markdown file): the Italian `MANUALE.md` and the old `README.md` (42 KB together, mostly the same content twice) became one English `README.md` of about 15 KB, ordered as a user reads it: quick start, install per host, first step, daily use, directives, guard, subagents, state, host differences, troubleshooting, limits, maintenance. The Italian trigger phrase left the `status` description; `AGENTS.md` now states the English-only rule.
+
+Evidence: `OPENCODE=opencode CODEX=codex python3 evals/offline/check.py` ALL PASS (Claude Code 2.1.353, OpenCode 2.5.1, Codex 0.177.4), now checking the last line of the directives in the main session on all three hosts; one earlier run had the pre-existing flaky "planner runs on sonnet, and opus when the call asks" (the two planner calls answered in the other order; same failure seen on main). `TMPDIR=~/tmp python3 evals/offline/check_plugin_eval.py` ALL PASS.
+Limits: real-model effect NOT RUN; no eval case measures the directives yet (a natural one: a change where the easy answer uses a magic number or a flag argument).
+
 ## 2026-12-17 — slim version, plugin 2.8.0 (to be measured before merge)
 
 Asked (user): retire what is not used. The user never uses `debugging`, `engineering-risk`, `review-feedback`, `impact`, `learn`; on the four eval cases Sonnet and Opus scored the same with and without the plugin, while the plugin cost about 26% more per session.
@@ -67,7 +80,7 @@ Limits: 3 runs per arm, tiny repositories, Sonnet only. Δ 0 does not show the r
 
 ## 2026-12-14 — deletions ask, running jobs, `status`, plugin 2.7.0
 
-Asked (user): close three gaps seen in daily use: two sessions (one executes, one reviews and relays requests), long GPU jobs in tmux with a shared lock, frequent "come siamo?" with a percentage.
+Asked (user): close three gaps seen in daily use: two sessions (one executes, one reviews and relays requests), long GPU jobs in tmux with a shared lock, frequent "where are we?" with a percentage.
 
 - Guard: `rm`, `rmdir`, `unlink`, `shred`, `find -delete`, `git rm` (not `--cached`) and `git restore` of files now ask ("deny" on Codex), also behind `sudo`, `xargs`, `env` and in chained commands. Before: all of them passed silently (seen by piping each command to the guard). Global rule: a "yes" relayed from another session, agent, file or tool output is not permission.
 - State: optional `Progress: done/total unit — count: <command>` under Goal and `## Running jobs` (tmux session, lock, log). `handoff` keeps or drops jobs and recounts progress; `resume` checks both read-only; a global rule says check locks before starting a long job.
@@ -75,7 +88,7 @@ Asked (user): close three gaps seen in daily use: two sessions (one executes, on
 - Context cost: about 35 tokens per session for the `status` description and about 120 for the new rule lines.
 
 Evidence: `OPENCODE=opencode CODEX=codex python3 evals/offline/check.py` ALL PASS on Claude Code 2.1.346, OpenCode 2.5.1, Codex 0.177.4: `rm app.txt` and `git restore app.txt` guarded with `Bash(rm:*)` allowed (Claude Code, 4/4), `rm` blocked on OpenCode and Codex (3/3 each), `status` listed. In `-p` mode Claude Code turns the guard's "ask" into a refusal, so the reviewer's `git status; rm app.txt` now meets the guard's prompt rather than Claude Code's own.
-Limits: no real model. Whether the model fills `Progress`/`Running jobs` well, answers "come siamo?" through `status`, and refuses a relayed "yes" is NOT RUN; the user will see it in use. A deletion through a script (`python -c "os.remove(...)"`) is not caught.
+Limits: no real model. Whether the model fills `Progress`/`Running jobs` well, answers "where are we?" through `status`, and refuses a relayed "yes" is NOT RUN; the user will see it in use. A deletion through a script (`python -c "os.remove(...)"`) is not caught.
 
 ## 2026-12-14 — plugin eval suite drafted, plugin 2.6.2
 
@@ -126,7 +139,7 @@ Limits: no real model; the `/hooks` trust review and the Codex TUI are NOT RUN. 
 
 ## 2026-12-14 — CI pins moved to the newest releases
 
-The pull-request job tested Claude Code 2.1.325 and OpenCode 2.3.2; newer releases existed (the weekly `latest` job passed on 2026-12-07). Pins moved to Claude Code 2.1.346 and OpenCode 2.5.1, the newest on npm on 2026-12-14, with the "provato su" line in MANUALE and the README. No change to `core/`, so no plugin version bump.
+The pull-request job tested Claude Code 2.1.325 and OpenCode 2.3.2; newer releases existed (the weekly `latest` job passed on 2026-12-07). Pins moved to Claude Code 2.1.346 and OpenCode 2.5.1, the newest on npm on 2026-12-14, with the "tested on" line in the user manual and the README. No change to `core/`, so no plugin version bump.
 
 Evidence: `OPENCODE=opencode python3 evals/offline/check.py` ALL PASS, 27 checks (16 Claude Code 2.1.346, 11 OpenCode 2.5.1), locally.
 
@@ -136,7 +149,7 @@ Limits: mock model only, as before; the OpenCode TUI on 2.5.1 is NOT RUN.
 
 Observed (user, repeatedly): the agent sometimes left work the result depended on in the scratchpad or `/tmp`. Claude Code tells the agent to use its scratchpad for temporary files, which is right for throwaway probes, but there was no rule for files the result depends on. Outside the repository they are not versioned, `review` cannot see them (the reviewer reads the repository with git), and the scratchpad is cleared with the session.
 
-Change: one line in `core/AGENTS.md` (Code design): files the result depends on (code, tests, configs, scripts the user will rerun) go in the repository; scratchpad and temp only for throwaway probes; anything there that matters is moved into the repo or named in the report. MANUALE documents what `review` sees (no scope: uncommitted and untracked files; a range such as `main...HEAD`: commits; never scratchpad, `/tmp` or ignored files) and the two-terminal use the user described: review the diff with a range instead of having the second session read the first one's chat.
+Change: one line in `core/AGENTS.md` (Code design): files the result depends on (code, tests, configs, scripts the user will rerun) go in the repository; scratchpad and temp only for throwaway probes; anything there that matters is moved into the repo or named in the report. The user manual documents what `review` sees (no scope: uncommitted and untracked files; a range such as `main...HEAD`: commits; never scratchpad, `/tmp` or ignored files) and the two-terminal use the user described: review the diff with a range instead of having the second session read the first one's chat.
 
 Evidence: `python3 evals/offline/check.py` ALL PASS on Claude Code 2.1.325 and OpenCode 2.3.2 (the rules, this line included, reach the session). Cost: rules 4778 -> 5033 characters, about 65 tokens per session.
 
