@@ -19,7 +19,7 @@ Plugin (Claude Code and Codex, plus an OpenCode adapter) for readable, maintaina
 - OpenCode 1.x — status: NOT RUN; the TUI cannot be driven here (the user's own trial of `@start` and the commit prompt is the only evidence)
 - `plan-exec` with a real model — status: NOT RUN (benefit versus one session, and the interactive approval flow)
 - Deliverables-in-repo rule with a real model — status: NOT RUN (user will observe in use)
-- 2.7.0 with a real model (`status` on "come siamo?", Progress/Running jobs filled, relayed yes refused) — status: NOT RUN (user will observe in use)
+- 2.7.0 with a real model (`status` on "where are we?", Progress/Running jobs filled, relayed yes refused) — status: NOT RUN (user will observe in use)
 
 ## Known pre-existing failures
 - none

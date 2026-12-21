@@ -29,7 +29,7 @@ Never add rules by intuition alone. A rule that the model already follows is pur
 
 ## Constraints
 
-- All kit content is English. Exception: `MANUALE.md` is the Italian user manual.
+- All kit content, every Markdown file and all documentation are in English, with no Italian anywhere (the user's mandatory rule). `README.md` is the only user manual: keep it slim and do not add a second one.
 - Runtime dependencies: Claude Code, Codex or OpenCode, `python3`, `git`.
 - Skills and rules stay in standard formats (`AGENTS.md`, `SKILL.md`) with no absolute paths, so another agent is supported with an adapter instead of a rewrite. Host-specific code stays limited to `adapters/`, except what a host must find inside the plugin (`core/skills/*/agents/openai.yaml` for Codex).
 - Do not duplicate a rule or template across files: `core/` holds each once.

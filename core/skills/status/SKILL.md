@@ -1,6 +1,6 @@
 ---
 name: status
-description: Use when the user asks where the work stands or how far along it is ("where are we?", "come siamo?"), without resuming or changing anything.
+description: Use when the user asks where the work stands or how far along it is ("where are we?", "how far along are we?"), without resuming or changing anything.
 ---
 
 Report where the work stands. Read-only and quick: edit no file and start, stop or restart nothing.

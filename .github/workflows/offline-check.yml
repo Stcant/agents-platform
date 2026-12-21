@@ -32,7 +32,7 @@ jobs:
         with:
           node-version: 22
       # The versions the check was last tested against. Bump them deliberately,
-      # together with the "provato su" line in MANUALE.md.
+      # together with the "tested on" line in README.md.
       - name: Install the agents
         run: npm install --global @anthropic-ai/claude-code@2.1.346 @opencode/cli@2.5.1
       # Codex is pinned on its own line so its version moves independently of the two above.
