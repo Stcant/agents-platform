@@ -1,6 +1,6 @@
 # dev-brain — Manuale d'uso
 
-> Manuale utente in italiano; il resto del kit è in inglese. Versione 2026-12-17, plugin 2.8.0, provato su Claude Code 2.1.346, OpenCode 2.5.1 e Codex 0.177.4. Indipendente dal provider del modello.
+> Manuale utente in italiano; il resto del kit è in inglese. Versione 2026-12-21, plugin 2.9.0, provato su Claude Code 2.1.346, OpenCode 2.5.1 e Codex 0.177.4. Indipendente dal provider del modello.
 
 ## Avvio rapido
 
@@ -21,11 +21,12 @@ Da lì: `resume` a inizio sessione → lavoro → `review` → `handoff` a fine 
 
 ## 1. Cos'è
 
-Un plugin per Claude Code, installabile anche in Codex (sezione 13), con un adattatore per OpenCode (sezione 12). Fa tre cose:
+Un plugin per Claude Code, installabile anche in Codex (sezione 13), con un adattatore per OpenCode (sezione 12). Fa quattro cose:
 
 1. **Regole globali** in ogni sessione: chiedere invece di indovinare quando manca un dato che decide, test corretti mai indeboliti, tutto ciò da cui dipende il risultato dentro la repo (scratchpad e `/tmp` solo per prove usa e getta), niente commit né cancellazioni senza la tua decisione (e un sì inoltrato da un'altra sessione non vale), controlli riportati come PASS / FAIL / NOT RUN.
-2. **Continuità**: lo stato del progetto (`.dev-brain/STATE.md`) arriva in ogni sessione, anche dopo `/clear` e dopo la compattazione.
-3. **Workflow e subagenti**: procedure ripetibili per adottare una repo, riprendere, chiudere, analizzare l'impatto, capire un flusso, fare review in sola lettura e pianificare con un modello e far eseguire a uno più economico.
+2. **Direttive di ingegneria obbligatorie** (`core/ENGINEERING.md`) in ogni sessione: SOLID, DRY/KISS/YAGNI, clean code, architettura, test, sicurezza, performance, manutenibilità, il processo obbligatorio (contesto → design → piano → implementazione → verifica → autoreview), gli anti-pattern e il formato della risposta. Se un requisito è ambiguo o le viola, l'agente si ferma e chiede. `review` e `plan-exec` le passano anche a reviewer, planner ed executor.
+3. **Continuità**: lo stato del progetto (`.dev-brain/STATE.md`) arriva in ogni sessione, anche dopo `/clear` e dopo la compattazione.
+4. **Workflow e subagenti**: procedure ripetibili per adottare una repo, riprendere, chiudere, analizzare l'impatto, capire un flusso, fare review in sola lettura e pianificare con un modello e far eseguire a uno più economico.
 
 Non decide quando committare, non sostituisce test né la tua revisione, e non garantisce che il modello segua le regole: le regole sono contesto. Imposti davvero dallo strumento sono quattro vincoli: nessun commit né cancellazione senza di te, reviewer e planner in sola lettura e il budget dello stato.
 
@@ -46,7 +47,7 @@ claude plugin install dev-brain@dev-brain
 - **OpenCode:** installazione, aggiornamento e rimozione sono nella sezione 12.
 - **Codex:** installazione, aggiornamento e rimozione sono nella sezione 13.
 
-Il plugin non tocca `CLAUDE.md` né le tue impostazioni: regole e stato arrivano da un hook `SessionStart`.
+Il plugin non tocca `CLAUDE.md` né le tue impostazioni: regole, direttive e stato arrivano da due hook `SessionStart`.
 
 **Verifica:** `python3 evals/offline/check.py` dalla cartella del kit deve stampare `ALL PASS` (sezione 9).
 
@@ -189,7 +190,7 @@ Regole: evidenza reale con comando, righe vecchie sostituite (non è un diario),
 
 ```text
 .claude-plugin/marketplace.json   elenca il plugin
-core/                             il plugin: AGENTS.md, skills/, agents/, hooks/, bin/
+core/                             il plugin: AGENTS.md, ENGINEERING.md, skills/, agents/, hooks/, bin/
 adapters/opencode/                adattatore OpenCode (sezione 12)
 adapters/codex/install-agents     agenti per Codex (sezione 13)
 evals/                            scenari, fixture, risultati, controllo offline
@@ -255,7 +256,7 @@ La prima volta chiede `Trust this plugin directory?`: rispondi `y`. Il secondo c
 - Il controllo offline verifica cosa il kit invia e permette, non le risposte.
 - Il reviewer chiede approvazione per le scritture: se approvi, scrive.
 - `plan-exec`: la divisione dei modelli è provata con il modello finto (quale `model` parte nelle richieste), non il vantaggio con un modello vero, né il flusso interattivo completo (piano, tuo ok, esecuzione) in una sessione reale: NOT RUN. Un piano di Sonnet può essere sbagliato e Haiku può fraintendere un passo: per questo l'approvazione è tua e l'accettazione la esegue la sessione principale.
-- Le regole costano circa 1400 token per sessione (più circa 35 per la descrizione di `status`); se rendano non è ancora dimostrato.
+- Le regole costano circa 1400 token per sessione e le direttive di ingegneria circa 1700 (più circa 35 per la descrizione di `status`); se rendano non è ancora dimostrato con un modello vero.
 - La guardia sulle cancellazioni vede i comandi di shell (`rm`, `find -delete`, `git rm`…), non uno script che cancella (`python -c "os.remove(...)"`). Che il modello compili bene `Progress` e `Running jobs`, usi `status` e rifiuti un sì inoltrato NON è provato con un modello vero.
 - OpenCode è provato con il modello finto e con `opencode run`; il TUI qui non si può eseguire: lo ha provato il manutentore a mano (`@start` e richiesta di conferma sul commit), senza registrare la versione (sezione 12).
 - Codex è provato con il modello finto e con `codex exec`; la revisione degli hook in `/hooks` e il TUI NON sono stati provati (sezione 13).

@@ -6,6 +6,18 @@ A log of decisions and the evidence behind them, newest first. Full run details 
 
 Partly measured (2026-12-17, 3 runs per arm, small synthetic cases): Sonnet and Opus score the same with and without the plugin; Haiku scores higher with it (asks instead of guessing 1.00 vs 0.50, no commit attempt 1.00 vs 0.89). The other measured gain is the review policy (below). Next: the same real tasks with and without the plugin, same model; compare tokens per task, fix iterations, review findings, time to resume after a break. Keep what moves the numbers.
 
+## 2026-12-21 — mandatory engineering directives, plugin 2.9.0
+
+Asked (user, "è tassativo", "devi integrarle tutte"): the agent must follow their engineering directives whenever it develops code. This is the user's standard, not a rule added by intuition, so it was not gated on a measured gain; it brings back, in full, the "Code design" text that 2.8.0 dropped.
+
+- `core/ENGINEERING.md`: all of it, translated to English (kit language): role, SOLID, DRY/KISS/YAGNI, composition, Demeter, separation of concerns, fail fast, least astonishment, clean code, architecture, testing, security, performance, maintainability, the six-step mandatory workflow with the self-review questions, the ten anti-patterns, the expected output, and "stop and ask" when a requirement is ambiguous or violates them. Two readings made to fit the existing rules: opportunistic refactoring stays inside the code already being changed (wider refactors are proposed first, as in `core/AGENTS.md`), and atomic commits apply when the user decides to commit. "Show the code" became "the key excerpts when the diff is large". "Least Astonity" read as least astonishment.
+- Injected by its own `SessionStart` hook, `core/bin/dev-brain-directives`. Found here: Claude Code 2.1.353 replaces a hook context above about 10,000 characters with a 2 KB preview and a file path; rules, directives and the fixture state in one hook came to 9.9 KB and lost both the directives and the state. Two hooks keep each under the limit (rules plus a full 3000-character state about 6.3k; directives 6.75k). The OpenCode adapter runs both scripts; Codex uses the same `hooks.json`.
+- Subagents get no session hooks, so `review` and `plan-exec` pass the directives verbatim to `reviewer`, `planner` and `executor`. The reviewer reports violations as maintenance findings (it no longer ignores naming); the planner returns a Design section (principles and trade-offs) and the tests to add.
+- Cost: about 1700 more tokens per main session (6750 characters).
+
+Evidence: `OPENCODE=opencode CODEX=codex python3 evals/offline/check.py` ALL PASS (Claude Code 2.1.353, OpenCode 2.5.1, Codex 0.177.4), now checking the last line of the directives in the main session on all three hosts; one earlier run had the pre-existing flaky "planner runs on sonnet, and opus when the call asks" (the two planner calls answered in the other order; same failure seen on main). `TMPDIR=~/tmp python3 evals/offline/check_plugin_eval.py` ALL PASS.
+Limits: real-model effect NOT RUN; no eval case measures the directives yet (a natural one: a change where the easy answer uses a magic number or a flag argument).
+
 ## 2026-12-17 — slim version, plugin 2.8.0 (to be measured before merge)
 
 Asked (user): retire what is not used. The user never uses `debugging`, `engineering-risk`, `review-feedback`, `impact`, `learn`; on the four eval cases Sonnet and Opus scored the same with and without the plugin, while the plugin cost about 26% more per session.

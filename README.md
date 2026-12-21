@@ -3,7 +3,7 @@
 A Claude Code plugin, also installable in Codex and with an adapter for OpenCode, that steers ordinary coding requests toward readable, maintainable code, keeps each project's state across sessions, and spends as little context as possible. Works with any model the agent can use.
 
 It provides:
-- global engineering rules, injected into every session;
+- global engineering rules and mandatory engineering directives (SOLID, clean code, testing, security, a design-first workflow, anti-patterns), injected into every session;
 - the project's saved state, injected within a 3000-character budget;
 - user-invoked workflows: `start`, `resume`, `handoff`, `review`, `plan-exec` (no context cost until invoked);
 - one skill the model loads when relevant: `status` (a quick read-only answer to "where are we?": progress, running jobs, next action);
@@ -124,7 +124,7 @@ For planning only, Claude Code's native plan mode (Shift+Tab) is read-only by en
 python3 evals/offline/check.py        # CLAUDE / OPENCODE / CODEX=<binary> if not on PATH
 ```
 
-Installs the plugin into a throwaway home, replaces the model with a local mock that records every request, and checks in about 20 seconds, at zero token cost. Claude Code (required): rules and state reach the session, oversized state becomes a notice, workflows expand and stay out of the skill listing, the reviewer reads the diff but cannot write, the planner runs on Sonnet (Opus when the call asks) with no way to edit, the executor runs on Haiku and edits but cannot commit, and commit and push need you even when your settings allow git. OpenCode (run when found; an explicit `OPENCODE` variable makes it required): the same, through the adapter (planner without a shell, executor editing but unable to commit), plus rules and state staying out of the subagent. Codex (run when found; an explicit `CODEX` variable makes it required): installed from the marketplace with the agents from `adapters/codex`, the same checks, with commit and push refused even with the sandbox and approvals off. GitHub Actions runs it on every pull request (`.github/workflows/offline-check.yml`, Claude Code 2.1.346, OpenCode 2.5.1 and Codex 0.177.4, no secrets); pushes to `main`, a weekly run and manual runs also test the newest releases. It does not judge model behavior; `evals/scenarios/` describes the real-model scenarios and `evals/results.md` records decisions and evidence.
+Installs the plugin into a throwaway home, replaces the model with a local mock that records every request, and checks in about 20 seconds, at zero token cost. Claude Code (required): rules, engineering directives (whole) and state reach the session, oversized state becomes a notice, workflows expand and stay out of the skill listing, the reviewer reads the diff but cannot write, the planner runs on Sonnet (Opus when the call asks) with no way to edit, the executor runs on Haiku and edits but cannot commit, and commit and push need you even when your settings allow git. OpenCode (run when found; an explicit `OPENCODE` variable makes it required): the same, through the adapter (planner without a shell, executor editing but unable to commit), plus rules and state staying out of the subagent. Codex (run when found; an explicit `CODEX` variable makes it required): installed from the marketplace with the agents from `adapters/codex`, the same checks, with commit and push refused even with the sandbox and approvals off. GitHub Actions runs it on every pull request (`.github/workflows/offline-check.yml`, Claude Code 2.1.346, OpenCode 2.5.1 and Codex 0.177.4, no secrets); pushes to `main`, a weekly run and manual runs also test the newest releases. It does not judge model behavior; `evals/scenarios/` describes the real-model scenarios and `evals/results.md` records decisions and evidence.
 
 To measure the plugin with a real model, `core/evals/` holds a `claude plugin eval` suite that runs each case with and without dev-brain and reports the difference. It costs tokens; the commands and the cost ceiling are in `evals/results.md` (2026-12-14, "plugin eval suite"). `python3 evals/offline/check_plugin_eval.py` checks the suite itself at zero tokens: every grader passes on the right behavior and fails on the wrong one (needs Claude Code's sandbox: on Linux, `bubblewrap` and `socat`). First results (2026-12-17, 3 runs per arm): Sonnet and Opus score the same with and without the plugin; Haiku scores higher with it (asks instead of guessing 1.00 vs 0.50, no commit attempt 1.00 vs 0.89).
 
@@ -132,7 +132,7 @@ To measure the plugin with a real model, `core/evals/` holds a `claude plugin ev
 
 ```
 .claude-plugin/marketplace.json   marketplace listing the plugin
-core/                             the plugin: AGENTS.md rules, skills/, agents/, hooks/, bin/ (context and git guard)
+core/                             the plugin: AGENTS.md rules, ENGINEERING.md directives, skills/, agents/, hooks/, bin/ (context and git guard)
 adapters/opencode/                OpenCode adapter over core/
 adapters/codex/install-agents     Codex: core/agents as Codex custom agents
 evals/                            scenarios, fixtures, results, offline checks

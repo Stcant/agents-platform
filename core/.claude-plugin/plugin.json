@@ -1,7 +1,7 @@
 {
   "name": "dev-brain",
-  "version": "2.8.0",
-  "description": "Readable, maintainable code at low context cost: global rules, project state, workflows, skills and a read-only reviewer.",
+  "version": "2.9.0",
+  "description": "Readable, maintainable code at low context cost: global rules, mandatory engineering directives, project state, workflows, skills and a read-only reviewer.",
   "author": {
     "name": "Stcant"
   }

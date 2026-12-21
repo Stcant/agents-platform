@@ -1,5 +1,6 @@
 // OpenCode adapter for dev-brain: a thin layer over core/, with no rule of its own.
-//   - rules + saved state: runs core/bin/dev-brain-context for the main session
+//   - rules + saved state + engineering directives: runs core/bin/dev-brain-context and
+//     core/bin/dev-brain-directives for the main session
 //   - git guard: runs core/bin/dev-brain-guard on every shell command
 //   - skills: registers core/skills (workflows are not offered to the model)
 //   - agents: built from core/agents/*.md (prompt and tool list; `model` and `maxTurns` have no OpenCode
@@ -12,6 +13,8 @@ import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 
 const CORE = fileURLToPath(new URL("../../core/", import.meta.url))
+// The same SessionStart scripts as core/hooks/hooks.json, in the same order.
+const CONTEXT_SCRIPTS = ["dev-brain-context", "dev-brain-directives"]
 
 // Frontmatter as flat `key: value` lines, which is all the kit's files use.
 function readMarkdown(file: string): { meta: Record<string, string>; body: string } {
@@ -66,13 +69,15 @@ const plugin: Plugin.Plugin = {
 
     await ctx.session.hook("context", async (event) => {
       if (await isSubagent(event.sessionID)) return
-      let text = ""
-      try {
-        text = runScript("dev-brain-context", ["--text"], undefined, project)
-      } catch {
-        text = "dev-brain could not load its rules and saved state (is python3 installed?). Tell the user."
+      for (const script of CONTEXT_SCRIPTS) {
+        let text = ""
+        try {
+          text = runScript(script, ["--text"], undefined, project)
+        } catch {
+          text = `dev-brain could not run core/bin/${script} (is python3 installed?), so rules, state or directives are missing. Tell the user.`
+        }
+        event.system.push({ type: "text", text })
       }
-      event.system.push({ type: "text", text })
     })
 
     // The permission policy cannot see inside a git command, so the shared guard decides; "ask" is the
