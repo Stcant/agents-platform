@@ -2,6 +2,12 @@
 
 A log of decisions and the evidence behind them, newest first. Full run details are in git history (before 2026-10-25: `git show 50fcef9:evals/results.md`).
 
+## 2026-12-31 — worktree isolation and opt-in adaptive context, plugin 2.11.0
+
+Added a preview-first, user-executed Git worktree helper (new branch, committed base, no automatic cleanup), worktree authorization checks, and an on-demand state injection mode. The full rules and mandatory engineering directives remain in both modes. Default behavior is unchanged; no telemetry or extra runtime dependencies.
+
+Evidence: offline tests exercise actual Git worktree creation, preview and preservation of dirty source worktrees, guard authorization and context output including unchanged directives. See PR checks for execution evidence. Real-model effect and environment propagation across interactive hosts NOT RUN at authoring time. On-demand mode is explicit rather than automatic task classification.
+
 ## 2026-12-31 — guard regression coverage, plugin 2.9.1
 
 Static review identified unguarded background command separators, named-ref resets and find execution actions. Extend the existing heuristic rather than claiming sandbox protection; add direct hook tests for both permission modes and safe commands, and run them before the existing offline integration suite.
