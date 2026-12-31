@@ -132,5 +132,58 @@ class CodexPilotTests(unittest.TestCase):
             self.assertIn("read-only", cmd)
 
 
+class CodingBenchmarkTests(unittest.TestCase):
+    def setUp(self):
+        spec = importlib.util.spec_from_file_location(
+            "coding_benchmark", KIT / "evals/run_codex_coding.py")
+        sys.path.insert(0, str(KIT / "evals"))
+        self.addCleanup(sys.path.remove, str(KIT / "evals"))
+        self.bench = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.bench)
+
+    def test_preview_requires_no_runtime(self):
+        result = subprocess.run([sys.executable, str(KIT / "evals/run_codex_coding.py"),
+                                 "--model", "example-model", "--runs", "2"],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["max_cli_runs"], 4)
+
+    def test_grader_rejects_bug_and_accepts_fixed_control(self):
+        fixed = """def split_total(total_cents, people):
+    if total_cents < 0 or people <= 0:
+        raise ValueError()
+    share, remainder = divmod(total_cents, people)
+    return [share + (i < remainder) for i in range(people)]
+"""
+        # Only known, trusted test constants are executed here, never model output.
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "grader.py").write_text(self.bench.GRADER, encoding="utf-8")
+            for source, expected in ((self.bench.SOURCE, False), (fixed, True)):
+                (root / "app.py").write_text(source, encoding="utf-8")
+                result = subprocess.run([sys.executable, "-B", "grader.py"], cwd=root,
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode == 0, expected)
+                self.assertEqual("DEV_BRAIN_GRADER_PASS" in result.stdout, expected)
+
+    def test_modified_public_tests_are_rejected_before_docker(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "test_app.py").write_text("pass", encoding="utf-8")
+            result = self.bench.grade("nonexistent-docker", "example-image", root)
+            self.assertEqual(result["status"], "FAIL")
+
+    def test_container_isolation_and_matching_model(self):
+        args = self.bench.grader_command("docker", "local-image", Path("/tmp/fixture"), "test")
+        self.assertIn("--read-only", args)
+        self.assertEqual(args[args.index("--network") + 1], "none")
+        self.assertEqual(args[args.index("--pull") + 1], "never")
+        self.assertEqual(args[args.index("--cap-drop") + 1], "ALL")
+        for enabled in (False, True):
+            command = self.bench.command("codex", "same-model", KIT, enabled)
+            self.assertIn("workspace-write", command)
+            self.assertEqual(command[command.index("-m") + 1], "same-model")
+
+
 if __name__ == "__main__":
     unittest.main()

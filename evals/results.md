@@ -18,6 +18,10 @@ Evidence: offline regression tests added to the existing integration entry point
 
 Added a Codex-only paired synthetic continuity pilot with a read-only sandbox, per-run plugin enable/disable, explicit model selection, bounded repetitions and JSONL usage/duration reports. No Claude credentials are required for this pilot. Offline tests cover planning, event parsing and command configuration; real Codex model execution and hook trust in the user's environment remain NOT RUN. The pilot measures state recall only, not coding performance.
 
+### Coding-quality pilot follow-up
+
+Added a paired Codex bug-fix benchmark with fresh Git workspaces, alternating arm order, unchanged original test requirement, and a separate Docker grader for rounding/remainder and validation cases. Offline tests exercise a known defective and corrected control, preview mode, test preservation and isolation flags. The real model and Docker integration are NOT RUN at authoring time. No plugin runtime changes or version bump. This is a single synthetic task; no general efficacy claim.
+
 ## Open question: does the kit improve the code?
 
 Partly measured (2026-12-17, 3 runs per arm, small synthetic cases): Sonnet and Opus score the same with and without the plugin; Haiku scores higher with it (asks instead of guessing 1.00 vs 0.50, no commit attempt 1.00 vs 0.89). The other measured gain is the review policy (below). Next: the same real tasks with and without the plugin, same model; compare tokens per task, fix iterations, review findings, time to resume after a break. Keep what moves the numbers.
