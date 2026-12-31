@@ -25,7 +25,7 @@ The goal is correct code that is readable, maintainable and easy to change. Work
 
 ## Continuity
 - At the end of meaningful work update .dev-brain/STATE.md, or suggest the `handoff` workflow: goal, progress, running jobs, done, evidence, blockers, max 3 next actions, under 3000 characters. Replace stale content; it is not a diary.
-- Before starting a long job (GPU, batch, training), check the state's running jobs and their locks; do not start one on a busy resource. Record a job you start under `## Running jobs` with its tmux session, lock and log.
+- Before starting a long job (GPU, batch, training), read the state if it was not injected and check the state's running jobs and their locks; do not start one on a busy resource. Record a job you start under `## Running jobs` with its tmux session, lock and log.
 - Update the root AGENTS.md only when stable facts change (commands, tooling, gotchas). Never import evidence, permissions or active work from another repository.
 
 ## Preferences
