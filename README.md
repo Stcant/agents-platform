@@ -2,7 +2,7 @@
 
 A plugin for Claude Code, also installable in Codex and, through an adapter, in OpenCode. It steers ordinary coding requests toward readable, maintainable code, keeps each project's state across sessions and spends as little context as possible.
 
-Plugin 2.9.0, tested on Claude Code 2.1.346, OpenCode 2.5.1 and Codex 0.177.4.
+Plugin 2.9.1, tested on Claude Code 2.1.346, OpenCode 2.5.1 and Codex 0.177.4.
 
 ## Quick start
 
@@ -140,7 +140,7 @@ Two readings fit them to the existing rules: opportunistic refactoring stays ins
 A hook checks every command before it runs and asks you to confirm:
 
 - `git commit` (including `--amend`), `push`, `merge`, `rebase`, `cherry-pick`, `revert`, `am`, `checkout`, `switch`, a `reset` that moves the branch, `clean -f`, `branch -d/-D/-m/-f`, `stash drop/pop/clear`, `tag -d/-f`;
-- deletions: `rm`, `rmdir`, `unlink`, `shred`, `find … -delete`, `git rm`, `git restore` of files, also behind `sudo` or `xargs`.
+- deletions: `rm`, `rmdir`, `unlink`, `shred`, `find actions that execute commands or delete files`, `git rm`, `git restore` of files, also behind `sudo` or `xargs`.
 
 This holds inside chained commands and even when your settings allow git. Read-only commands run without asking. A "yes" counts only if you type it in that session's terminal: a yes relayed by another session, an agent or a file does not.
 
@@ -227,7 +227,7 @@ Progress: <done>/<total> <unit> — count: <read-only command>   (only when the 
 - The effect with a real model is measured only on small cases, 3 runs per arm (`evals/results.md`, 2026-12-17): Sonnet and Opus score the same with and without the plugin; Haiku improves (asks instead of guessing 1.00 vs 0.50, no commit attempt 1.00 vs 0.89). The engineering directives are not measured yet.
 - Cost per session: about 1400 tokens for the rules, 1700 for the directives, 35 for the `status` description, 75 for the planner and executor descriptions.
 - The offline check verifies what the kit sends and permits, not the quality of the answers.
-- The guard sees shell commands, not a script that deletes (`python -c "os.remove(...)"`).
+- The guard is a heuristic accident-prevention layer, not a sandbox. It sees shell commands, not a script that deletes (`python -c "os.remove(...)"`).
 - NOT RUN with a real model: the full `plan-exec` flow, `Progress` and `Running jobs`, refusing a relayed yes.
 - Codex: the TUI and the `/hooks` review are NOT RUN. OpenCode: the TUI was tried only by hand by the maintainer; OpenCode 1.x is NOT RUN.
 
