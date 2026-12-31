@@ -2,7 +2,7 @@
 
 A plugin for Claude Code, also installable in Codex and, through an adapter, in OpenCode. It steers ordinary coding requests toward readable, maintainable code, keeps each project's state across sessions and spends as little context as possible.
 
-Plugin 2.10.0, tested on Claude Code 2.1.346, OpenCode 2.5.1 and Codex 0.177.4.
+Plugin 2.11.0, tested on Claude Code 2.1.346, OpenCode 2.5.1 and Codex 0.177.4.
 
 ## Quick start
 
@@ -270,6 +270,25 @@ python3 evals/run_benchmarks.py --model haiku --model sonnet --runs 3 --budget-p
 ```
 
 Add `--execute` only when you want to use your local Claude credentials and quota. The requested budget is passed to the host per model, not an independently enforced billing limit. The wrapper runs the existing synthetic cases, not real-project benchmarks; it reports exit status and elapsed time, not an independent quality score. Claude's own evaluation output contains the scores.
+
+## Parallel worktrees and on-demand context
+
+To isolate parallel tasks without switching branches in the original working directory, run the following yourself from a local checkout of the kit:
+
+```bash
+python3 core/bin/dev-brain-worktree --repo /path/to/project list
+python3 core/bin/dev-brain-worktree --repo /path/to/project create --path /path/to/task --branch task/my-change
+```
+
+The second command previews the Git command. Add `--execute` to create the branch and worktree from the committed HEAD, or specify `--base` to select another commit. The destination must be a new path outside the original working tree (relative paths are relative to the shell's working directory). Uncommitted changes stay in the original checkout and are not copied. Worktrees share Git refs and history; they are not security sandboxes, do not isolate external services or GPU jobs, and do not inherit untracked state or local environment files. Adopt or reconcile each worktree independently. The helper never removes worktrees, forces branch changes or merges. The guard requires user authorization for worktree-changing commands.
+
+**Adaptive context (experimental, opt-in):** the default remains full saved-state injection. For a fresh, independent task where continuity is not needed immediately, start a new local agent process with the environment variable:
+
+```bash
+DEV_BRAIN_CONTEXT=on-demand codex
+```
+
+The shared context hook substitutes a short reminder for the saved state; the model reads the complete state when it continues previous work, reports progress, starts a long job or updates the state. The rules and mandatory engineering directives remain unchanged and always load. The mode applies only if the runtime passes the variable to the hook; for OpenCode restart any existing service before testing. Omit the variable to restore the default. This is explicit lazy loading, not automatic task classification; actual token savings and correctness with real models are not yet measured. No telemetry or automatic data collection is added.
 
 ## 11. Known limits
 
