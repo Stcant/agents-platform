@@ -62,9 +62,9 @@ The shell utilities are invoked with Python from the local kit checkout; they ar
 1. **Rules** in every session (`core/AGENTS.md`): ask instead of guessing when a deciding fact is missing, never weaken a correct test, keep everything the result depends on in the repository, no commit or deletion without you, report checks as PASS / FAIL / NOT RUN.
 2. **Mandatory engineering directives** in every main session (`core/ENGINEERING.md`, section 5).
 3. **Continuity:** the project state (`.dev-brain/STATE.md`) reaches the main session on supported session-start events, by default; optional on-demand mode loads it only when needed.
-4. **Workflows and subagents:** adopt a repository, resume, hand off, review read-only, plan with a strong model and let a cheaper one carry out the mechanical steps.
+4. **Workflows and subagents:** adopt a repository, resume, hand off, review read-only, plan and delegate mechanical steps; model selection depends on the host.
 
-**Enforced versus instructed.** The tool enforces four things: no commit or deletion without you, a read-only reviewer, a read-only planner, the state budget. Everything else is instructed: it guides the model but does not guarantee the result. The plugin does not touch `CLAUDE.md` or your settings.
+**Enforced versus instructed.** With the hooks active, the tool checks recognized Git and deletion commands, restricts reviewer/planner tools, and applies the automatic state budget. These checks are host-dependent and are not a security sandbox. Other behavior is instructed, not guaranteed. The plugin does not touch `CLAUDE.md` or your settings.
 
 ---
 
@@ -160,7 +160,7 @@ Invoke workflows with `/dev-brain:<name>` (Codex: `$dev-brain:<name>`, OpenCode:
 | `plan-exec <task>` | Non-trivial change: the planner proposes, you approve, the executor does the mechanical steps | Code, only after your approval |
 | `status` (skill) | "Where are we?": at most 5 lines with progress in percent, jobs, next action. The model loads it on its own | No |
 
-**`review`.** Without a scope it sees uncommitted changes and new files; with a range, the commits (`main...HEAD` for the whole branch). It does not see scratchpads, `/tmp` or ignored files. With two terminals on the same folder, run the review in the second one instead of having it read the first one's chat: the diff is the real code.
+**`review`.** Without a scope it sees uncommitted changes and new files; with a range, the commits (`main...HEAD` for the whole branch). Its intended review scope excludes scratchpads, `/tmp` and ignored files. With two terminals on the same folder, run the review in the second one instead of having it read the first one's chat: the diff is the real code.
 
 **`plan-exec`.** 1) The planner reads the code and returns design, `[MECHANICAL]` or `[LOGIC]` steps, tests and acceptance commands. 2) You approve: nothing is written before. 3) Each mechanical step goes to the executor; logic steps stay in the main session. 4) The main session runs the acceptance commands; it does not commit. On Claude Code, `plan-exec deep <task>` requests Opus. On Codex, subagents use the session's model, with the installed agent's reasoning-effort settings where supported. The workflow does not select Claude models in Codex.
 
@@ -343,7 +343,9 @@ cd "$HOME/my-project-task"
 codex
 ```
 
-In the new Codex session, run `$dev-brain:start` for a new state, or `$dev-brain:resume` if a relevant state already exists. Review the diff before integrating the task branch yourself. The destination must be a new path outside the original working tree (relative paths are relative to the shell's working directory). Uncommitted changes stay in the original checkout and are not copied. Worktrees share Git refs and history; they are not security sandboxes, do not isolate external services or GPU jobs, and do not inherit untracked state or local environment files. Adopt or reconcile each worktree independently. The helper never removes worktrees, forces branch changes or merges. The guard requires user authorization for worktree-changing commands.
+In the new Codex session, run `$dev-brain:start` for a new state, or `$dev-brain:resume` if a relevant state already exists. Review the diff before integrating the task branch yourself.
+
+The destination must be a new path outside the original working tree (relative paths are relative to the shell's working directory). Uncommitted changes stay in the original checkout and are not copied. Worktrees share Git refs and history; they are not security sandboxes, do not isolate external services or GPU jobs, and do not inherit untracked state or local environment files. Adopt or reconcile each worktree independently. The helper never removes worktrees, forces branch changes or merges. The guard requires user authorization for worktree-changing commands.
 
 **Adaptive context (experimental, opt-in):** the default remains full saved-state injection. For a fresh, independent task where continuity is not needed immediately, start a new local agent process with the environment variable:
 
@@ -351,7 +353,7 @@ In the new Codex session, run `$dev-brain:start` for a new state, or `$dev-brain
 DEV_BRAIN_CONTEXT=on-demand codex
 ```
 
-The shared context hook substitutes a short reminder for the saved state; the model reads the complete state when it continues previous work, reports progress, starts a long job or updates the state. The rules and mandatory engineering directives remain unchanged and always load. The mode applies only if the runtime passes the variable to the hook; for OpenCode restart any existing service before testing. Omit the variable to restore the default. This is explicit lazy loading, not automatic task classification; actual token savings and correctness with real models are not yet measured. No telemetry or automatic data collection is added.
+The shared context hook substitutes a short reminder for the saved state; the model is instructed to read the complete state when it continues previous work, reports progress, starts a long job or updates the state. The rules and mandatory engineering directives remain unchanged and always load. The mode applies only if the runtime passes the variable to the hook; for OpenCode restart any existing service before testing. Omit the variable to restore the default. This is explicit lazy loading, not automatic task classification; actual token savings and correctness with real models are not yet measured. No telemetry or automatic data collection is added.
 
 ## 11. Known limits
 
