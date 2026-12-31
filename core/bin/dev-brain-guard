@@ -41,6 +41,8 @@ def needs_user(subcommand, args):
     flags = set(args)
     if subcommand in ("commit", "push", "merge", "rebase", "cherry-pick", "revert", "am"):
         return f"git {subcommand} changes history or the remote"
+    if subcommand == "worktree" and args and args[0] != "list":
+        return "git worktree changes repository worktrees"
     if subcommand in ("checkout", "switch"):
         return f"git {subcommand} changes the branch or discards work"
     if subcommand == "reset" and (flags & {"--hard", "--soft", "--keep", "--merge", "--mixed"}
@@ -76,6 +78,10 @@ def command_reason(segment):
     if not words:
         return None
     program = words[0].rsplit("/", 1)[-1]
+    if (program == "dev-brain-worktree" or
+            (program in ("python", "python3") and len(words) > 1
+             and words[1].rsplit("/", 1)[-1] == "dev-brain-worktree")) and "--execute" in words:
+        return "dev-brain worktree creation changes repository worktrees"
     if program in DELETERS:
         return f"{program} deletes files"
     if program == "find" and any(flag in words for flag in ("-delete", "-exec", "-execdir", "-ok", "-okdir")):
