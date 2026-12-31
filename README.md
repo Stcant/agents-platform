@@ -255,6 +255,14 @@ python3 evals/run_codex_pilot.py --model YOUR_OPENAI_MODEL --runs 3
 
 Replace YOUR_OPENAI_MODEL with a model available to your Codex login. Add `--execute` to use your Codex allowance or API quota. Each pair uses fresh synthetic Git repositories and a random acceptance code, toggles the installed plugin via the documented config override, and uses the same model in a read-only ephemeral session. The runner reports status, token usage and duration as JSON lines; a missing completion, tool use or unexpected answer stops the pilot. Use a dedicated Codex environment with no unrelated hooks, plugins or MCP servers for a clean comparison. Hook trust, installed plugin version and model availability must be checked beforehand. This measures context injection/recall, not code quality, and does not impose a dollar spending cap. Real-model execution is not yet verified.
 
+**Codex coding-quality benchmark (experimental):** plan a paired bug-fix run without using model quota:
+
+```bash
+python3 evals/run_codex_coding.py --model YOUR_OPENAI_MODEL --runs 3
+```
+
+With `--execute`, Codex edits a synthetic Python project in a fresh workspace for each arm. The original tests must remain unchanged; an independent grader checks edge cases after the agent exits. Grading runs in a locally available trusted Docker image (default `python:3.12-slim`) with no network, read-only files, a non-root user and resource limits. The image is never downloaded automatically. The CLI reports per-arm pass rates, token usage and times; runtime failures are marked INVALID, not counted as coding failures. Use a dedicated Codex environment and Docker daemon with trusted configuration, no unrelated plugins and no sensitive files. This is a small synthetic benchmark, not a proof of general code quality or a security boundary against a malicious agent. The model runs themselves have not yet been verified.
+
 **Optional Claude comparison:** plan the existing model ablations without spending tokens:
 
 ```bash
