@@ -2,6 +2,12 @@
 
 A log of decisions and the evidence behind them, newest first. Full run details are in git history (before 2026-10-25: `git show 50fcef9:evals/results.md`).
 
+## 2026-12-31 — guard regression coverage, plugin 2.9.1
+
+Static review identified unguarded background command separators, named-ref resets and find execution actions. Extend the existing heuristic rather than claiming sandbox protection; add direct hook tests for both permission modes and safe commands, and run them before the existing offline integration suite.
+
+Evidence: regression tests added; host integration and real-model evaluations NOT RUN at authoring time. See pull request checks for subsequent evidence.
+
 ## Open question: does the kit improve the code?
 
 Partly measured (2026-12-17, 3 runs per arm, small synthetic cases): Sonnet and Opus score the same with and without the plugin; Haiku scores higher with it (asks instead of guessing 1.00 vs 0.50, no commit attempt 1.00 vs 0.89). The other measured gain is the review policy (below). Next: the same real tasks with and without the plugin, same model; compare tokens per task, fix iterations, review findings, time to resume after a break. Keep what moves the numbers.
