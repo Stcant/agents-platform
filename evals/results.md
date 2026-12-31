@@ -14,6 +14,10 @@ Added a user-invoked verification CLI with validated argv configuration, preview
 
 Evidence: offline regression tests added to the existing integration entry point. Host integration, real-model benchmark and efficacy measurements NOT RUN at authoring time; see PR checks for subsequent evidence. Real-project fixtures, worktree isolation and adaptive context remain separate experiments.
 
+### OpenAI-first follow-up
+
+Added a Codex-only paired synthetic continuity pilot with a read-only sandbox, per-run plugin enable/disable, explicit model selection, bounded repetitions and JSONL usage/duration reports. No Claude credentials are required for this pilot. Offline tests cover planning, event parsing and command configuration; real Codex model execution and hook trust in the user's environment remain NOT RUN. The pilot measures state recall only, not coding performance.
+
 ## Open question: does the kit improve the code?
 
 Partly measured (2026-12-17, 3 runs per arm, small synthetic cases): Sonnet and Opus score the same with and without the plugin; Haiku scores higher with it (asks instead of guessing 1.00 vs 0.50, no commit attempt 1.00 vs 0.89). The other measured gain is the review policy (below). Next: the same real tasks with and without the plugin, same model; compare tokens per task, fix iterations, review findings, time to resume after a break. Keep what moves the numbers.
