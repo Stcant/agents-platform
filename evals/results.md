@@ -8,6 +8,12 @@ Static review identified unguarded background command separators, named-ref rese
 
 Evidence: regression tests added; host integration and real-model evaluations NOT RUN at authoring time. See pull request checks for subsequent evidence.
 
+## 2026-12-31 — explicit verification, doctor and benchmark launcher, plugin 2.10.0
+
+Added a user-invoked verification CLI with validated argv configuration, preview, timeouts, JSON status and elapsed time; a read-only diagnostic; and an opt-in launcher over the existing Claude ablation suite with explicit requested budgets. No automatic execution, upload, new runtime dependencies or changes to mandatory engineering directives. The gate is manual, not a sandbox or host Stop hook.
+
+Evidence: offline regression tests added to the existing integration entry point. Host integration, real-model benchmark and efficacy measurements NOT RUN at authoring time; see PR checks for subsequent evidence. Real-project fixtures, worktree isolation and adaptive context remain separate experiments.
+
 ## Open question: does the kit improve the code?
 
 Partly measured (2026-12-17, 3 runs per arm, small synthetic cases): Sonnet and Opus score the same with and without the plugin; Haiku scores higher with it (asks instead of guessing 1.00 vs 0.50, no commit attempt 1.00 vs 0.89). The other measured gain is the review policy (below). Next: the same real tasks with and without the plugin, same model; compare tokens per task, fix iterations, review findings, time to resume after a break. Keep what moves the numbers.
