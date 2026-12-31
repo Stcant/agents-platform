@@ -43,8 +43,8 @@ def needs_user(subcommand, args):
         return f"git {subcommand} changes history or the remote"
     if subcommand in ("checkout", "switch"):
         return f"git {subcommand} changes the branch or discards work"
-    if subcommand == "reset" and (flags & {"--hard", "--soft", "--keep", "--merge"}
-                                  or any(re.fullmatch(r"(HEAD|@)[~^].*|[0-9a-f]{7,40}", a) for a in args)):
+    if subcommand == "reset" and (flags & {"--hard", "--soft", "--keep", "--merge", "--mixed"}
+                                  or (args and "--" not in args and any(not a.startswith("-") for a in args))):
         return "git reset moves the branch or discards work"
     if subcommand == "clean" and (flags & {"-f", "--force"} or any(re.fullmatch(r"-[a-zA-Z]*f[a-zA-Z]*", a) for a in args)):
         return "git clean removes files"
@@ -78,8 +78,8 @@ def command_reason(segment):
     program = words[0].rsplit("/", 1)[-1]
     if program in DELETERS:
         return f"{program} deletes files"
-    if program == "find" and "-delete" in words:
-        return "find -delete deletes files"
+    if program == "find" and any(flag in words for flag in ("-delete", "-exec", "-execdir", "-ok", "-okdir")):
+        return "find executes commands or deletes files"
     if program != "git":
         return None
     index = 1
@@ -145,7 +145,7 @@ def main():
         reason = agent_reason(tools, event.get("tool_name") or "Bash", command)
         if reason:
             return answer("deny", reason + ".")
-    for segment in re.split(r"&&|\|\||[;|\n]|\$\(|`", command):
+    for segment in re.split(r"&&|\|\||[;|&\n]|\$\(|`", command):
         reason = command_reason(segment.strip().lstrip("("))
         if reason and CANNOT_ASK:
             return answer("deny", f"{reason}; it needs the user's explicit decision. This host cannot ask "
