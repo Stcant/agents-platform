@@ -34,13 +34,17 @@ class GuardRegressionTests(unittest.TestCase):
             "find . -exec rm {} +",
             "find . -delete",
             "git commit -am change",
+            "git worktree add -b task ../task HEAD",
+            "git worktree remove ../task",
+            "git worktree prune",
+            "python3 /kit/core/bin/dev-brain-worktree create --execute",
         ):
             for codex in (False, True):
                 with self.subTest(command=command, codex=codex):
                     self.assertEqual(decision(command, codex), "deny" if codex else "ask")
 
     def test_read_only_and_path_reset_remain_available(self):
-        for command in ("git status", "git diff HEAD", "git reset -- app.txt", "find . -name '*.py'"):
+        for command in ("git status", "git diff HEAD", "git worktree list --porcelain", "git reset -- app.txt", "find . -name '*.py'"):
             with self.subTest(command=command):
                 self.assertIsNone(decision(command))
 
