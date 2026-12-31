@@ -1,27 +1,67 @@
 # dev-brain
 
-A plugin for Claude Code, also installable in Codex and, through an adapter, in OpenCode. It steers ordinary coding requests toward readable, maintainable code, keeps each project's state across sessions and spends as little context as possible.
+A cross-platform coding-agent harness for Codex (OpenAI), Claude Code and, through an adapter, OpenCode. It steers ordinary coding requests toward readable, maintainable code, keeps each project's state across sessions and spends as little context as possible.
 
 Plugin 2.11.0, tested on Claude Code 2.1.346, OpenCode 2.5.1 and Codex 0.177.4.
 
-## Quick start
+## Quick start — Codex (OpenAI)
+
+You need an installed and authenticated Codex CLI, Python 3 and Git. Run the following in your **shell**, not inside the Codex conversation. This example uses a local kit checkout at `$HOME/agents-platform`; choose another location if you already have one.
 
 ```bash
-claude plugin marketplace add Stcant/agents-platform
-claude plugin install dev-brain@dev-brain
+git clone https://github.com/Stcant/agents-platform "$HOME/agents-platform"
+codex plugin marketplace add Stcant/agents-platform
+codex plugin add dev-brain@dev-brain
+python3 "$HOME/agents-platform/adapters/codex/install-agents"
+cd /path/to/your/project
+codex
 ```
 
-Then, once in the root of each repository: `/dev-brain:start`.
+Inside Codex, open `/hooks` and review/trust the dev-brain hooks. Then enter these as separate messages in the Codex conversation (not as shell commands):
 
-Every day: `resume` at the start of a session → work → `review` → `handoff` at the end. To see where you are, ask "where are we?".
+```text
+$dev-brain:start
+```
+
+Review the generated project `AGENTS.md` and `.dev-brain/STATE.md`. This is a one-time adoption step per repository or independent worktree. Start a new session to load the newly created state.
+
+**Daily session:**
+
+```text
+$dev-brain:resume
+Fix the failing invoice calculation test without changing its expected result.
+$dev-brain:review
+$dev-brain:handoff
+```
+
+Send each line separately, read the results, and resolve any findings before handoff. You decide whether to commit. For a complex feature use `$dev-brain:plan-exec <task>` and approve the proposed plan before edits. For a quick progress report, just ask "Where are we?".
+
+### Find the right command
+
+| I want to… | Where | Command or section |
+| --- | --- | --- |
+| Adopt a new repo | Codex | `$dev-brain:start` |
+| Resume previous work | Codex | `$dev-brain:resume` |
+| Plan a complex change | Codex | `$dev-brain:plan-exec <task>` |
+| Review the current diff | Codex | `$dev-brain:review` |
+| Review a branch against main | Codex | `$dev-brain:review main...HEAD` |
+| Save progress for another session | Codex | `$dev-brain:handoff` |
+| Check progress | Codex | Ask "Where are we?" |
+| Diagnose installation or run checks | Shell | [Verification and diagnostics](#explicit-verification-and-diagnostics) |
+| Run two independent coding sessions | Shell | [Parallel worktrees](#parallel-worktrees-and-on-demand-context) |
+| Load state only when needed | Shell | [On-demand context](#parallel-worktrees-and-on-demand-context) |
+| Measure the benefit with OpenAI | Shell | [Codex benchmarks](#codex-benchmarks-experimental) |
+| Use a different host or update | Shell | [Installation and updates](#2-install) |
+
+The shell utilities are invoked with Python from the local kit checkout; they are not Codex slash commands. The plugin itself does not install these utilities on PATH.
 
 ---
 
 ## 1. What it does
 
 1. **Rules** in every session (`core/AGENTS.md`): ask instead of guessing when a deciding fact is missing, never weaken a correct test, keep everything the result depends on in the repository, no commit or deletion without you, report checks as PASS / FAIL / NOT RUN.
-2. **Mandatory engineering directives** in every session (`core/ENGINEERING.md`, section 5).
-3. **Continuity:** the project state (`.dev-brain/STATE.md`) reaches every session, also after `/clear` and compaction.
+2. **Mandatory engineering directives** in every main session (`core/ENGINEERING.md`, section 5).
+3. **Continuity:** the project state (`.dev-brain/STATE.md`) reaches the main session on supported session-start events, by default; optional on-demand mode loads it only when needed.
 4. **Workflows and subagents:** adopt a repository, resume, hand off, review read-only, plan with a strong model and let a cheaper one carry out the mechanical steps.
 
 **Enforced versus instructed.** The tool enforces four things: no commit or deletion without you, a read-only reviewer, a read-only planner, the state budget. Everything else is instructed: it guides the model but does not guarantee the result. The plugin does not touch `CLAUDE.md` or your settings.
@@ -31,17 +71,6 @@ Every day: `resume` at the start of a session → work → `review` → `handoff
 ## 2. Install
 
 All hosts need `python3` and `git`.
-
-**Claude Code**
-
-```bash
-claude plugin marketplace add Stcant/agents-platform
-claude plugin install dev-brain@dev-brain
-```
-
-- Update: `claude plugin marketplace update dev-brain`, then a new session.
-- Remove: `claude plugin uninstall dev-brain@dev-brain` (files in your repositories stay).
-- Local development: `claude plugin marketplace add /path/to/agents-platform`; changes apply from the next session.
 
 **Codex**
 
@@ -55,8 +84,28 @@ python3 /path/to/agents-platform/adapters/codex/install-agents
 Then start Codex, open `/hooks` and trust the dev-brain hooks: until you do, there are no rules, no state and no git guard. Trust again after every update.
 
 - Agents for one project only: `install-agents --project /path/to/project`.
-- Update: `codex plugin marketplace upgrade dev-brain`, `codex plugin add dev-brain@dev-brain`, `git -C /path/to/agents-platform pull`, `install-agents` again, then `/hooks`.
+- Update from the shell (adjust the checkout path if necessary):
+
+  ```bash
+  git -C "$HOME/agents-platform" pull --ff-only
+  codex plugin marketplace upgrade dev-brain
+  codex plugin add dev-brain@dev-brain
+  python3 "$HOME/agents-platform/adapters/codex/install-agents"
+  ```
+
+  Restart Codex and review/trust the updated hooks in `/hooks`.
 - Remove: `codex plugin remove dev-brain@dev-brain` and delete the three `.toml` files the script wrote (it never overwrites a file it did not write).
+
+**Claude Code**
+
+```bash
+claude plugin marketplace add Stcant/agents-platform
+claude plugin install dev-brain@dev-brain
+```
+
+- Update: `claude plugin marketplace update dev-brain`, then a new session.
+- Remove: `claude plugin uninstall dev-brain@dev-brain` (files in your repositories stay).
+- Local development: `claude plugin marketplace add /path/to/agents-platform`; changes apply from the next session.
 
 **OpenCode**
 
@@ -77,7 +126,7 @@ Then, in `~/.config/opencode/opencode.json` (or a project's `opencode.json`), wi
 
 ---
 
-## 3. First step in every repository: `/dev-brain:start`
+## 3. First step in every repository: start
 
 It creates or updates two files:
 
@@ -113,7 +162,7 @@ Invoke workflows with `/dev-brain:<name>` (Codex: `$dev-brain:<name>`, OpenCode:
 
 **`review`.** Without a scope it sees uncommitted changes and new files; with a range, the commits (`main...HEAD` for the whole branch). It does not see scratchpads, `/tmp` or ignored files. With two terminals on the same folder, run the review in the second one instead of having it read the first one's chat: the diff is the real code.
 
-**`plan-exec`.** 1) The planner reads the code and returns design, `[MECHANICAL]` or `[LOGIC]` steps, tests and acceptance commands. 2) You approve: nothing is written before. 3) Each mechanical step goes to the executor; logic steps stay in the main session. 4) The main session runs the acceptance commands; it does not commit. `plan-exec deep <task>` plans with Opus (it uses up a Pro plan's limits faster). For planning only, the native plan mode (Shift+Tab) is enough.
+**`plan-exec`.** 1) The planner reads the code and returns design, `[MECHANICAL]` or `[LOGIC]` steps, tests and acceptance commands. 2) You approve: nothing is written before. 3) Each mechanical step goes to the executor; logic steps stay in the main session. 4) The main session runs the acceptance commands; it does not commit. On Claude Code, `plan-exec deep <task>` requests Opus. On Codex, subagents use the session's model, with the installed agent's reasoning-effort settings where supported. The workflow does not select Claude models in Codex.
 
 **`resume`** runs a recorded check only if it is fast and read-only; anything that installs or builds is reported as `NOT RUN`.
 
@@ -151,8 +200,8 @@ On Codex the command is **refused** (its hooks cannot ask) and the agent gives y
 ## 7. Subagents
 
 - **`reviewer`:** enforced read-only (Read, Grep, Glob, `git diff/log/show/status`); a command that writes asks for your approval: answer no. Reports correctness, security, data and requirement defects, separate from maintenance problems, each with `file:line`, scenario, impact, smallest fix and confidence. It runs no tests: it reports them as `NOT RUN`.
-- **`planner`:** Sonnet, enforced read-only (Read, Grep, Glob). If the task is ambiguous it returns questions instead of a plan.
-- **`executor`:** Haiku, at most 15 turns. Does one mechanical step at a time, never commits or switches branch; if the step is ambiguous it stops and asks.
+- **`planner`:** Sonnet on Claude Code, session model on Codex, enforced read-only (Read, Grep, Glob). If the task is ambiguous it returns questions instead of a plan.
+- **`executor`:** Haiku and at most 15 turns on Claude Code; session model on Codex. Does one mechanical step at a time, never commits or switches branch; if the step is ambiguous it stops and asks.
 
 With `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1`, Claude Code ignores the agents' models and the planner/executor split is lost.
 
@@ -238,7 +287,7 @@ To verify a project, create a trusted JSON configuration (review it yourself bef
 {"checks":[{"name":"tests","argv":["python3","-m","unittest","discover"],"timeout_seconds":60}]}
 ```
 
-Run the following yourself, with the appropriate paths:
+For example, save that JSON as `checks.json` in the project root (replace the example test command with the real project's test command). Run the following yourself, with the appropriate paths:
 
 ```bash
 python3 core/bin/dev-brain-check verify --repo /path/to/project --config checks.json
@@ -247,7 +296,9 @@ python3 core/bin/dev-brain-check verify --repo /path/to/project --config checks.
 
 Without `--execute` it reports NOT RUN (exit 2). With it, each command runs directly, without an implicit shell, and returns PASS or FAIL, exit code and duration in JSON. Overall PASS exits 0; failures exit 2. This is a manually invoked acceptance gate, not an installed Stop hook. Only use configurations and code you trust: commands have your local privileges, and timeouts do not guarantee cleanup of descendant processes. Output is suppressed rather than retained; run a failing command separately to diagnose it. No telemetry is uploaded or stored automatically. Never include secrets in check names.
 
-**OpenAI / Codex first:** after installing the plugin and trusting its hooks in Codex (see installation), use the local checkout to plan a paired continuity pilot:
+## Codex benchmarks (experimental)
+
+**Continuity pilot:** after installing the plugin and trusting its hooks in Codex (see installation), use the local checkout to plan a paired continuity pilot:
 
 ```bash
 python3 evals/run_codex_pilot.py --model YOUR_OPENAI_MODEL --runs 3
@@ -280,7 +331,19 @@ python3 core/bin/dev-brain-worktree --repo /path/to/project list
 python3 core/bin/dev-brain-worktree --repo /path/to/project create --path /path/to/task --branch task/my-change
 ```
 
-The second command previews the Git command. Add `--execute` to create the branch and worktree from the committed HEAD, or specify `--base` to select another commit. The destination must be a new path outside the original working tree (relative paths are relative to the shell's working directory). Uncommitted changes stay in the original checkout and are not copied. Worktrees share Git refs and history; they are not security sandboxes, do not isolate external services or GPU jobs, and do not inherit untracked state or local environment files. Adopt or reconcile each worktree independently. The helper never removes worktrees, forces branch changes or merges. The guard requires user authorization for worktree-changing commands.
+The second command previews the Git command. Add `--execute` to create the branch and worktree from the committed HEAD, or specify `--base` to select another commit.
+
+For example, from your shell (assuming the kit checkout from Quick start):
+
+```bash
+python3 "$HOME/agents-platform/core/bin/dev-brain-worktree" \
+  --repo "$HOME/my-project" create \
+  --path "$HOME/my-project-task" --branch task/my-change --execute
+cd "$HOME/my-project-task"
+codex
+```
+
+In the new Codex session, run `$dev-brain:start` for a new state, or `$dev-brain:resume` if a relevant state already exists. Review the diff before integrating the task branch yourself. The destination must be a new path outside the original working tree (relative paths are relative to the shell's working directory). Uncommitted changes stay in the original checkout and are not copied. Worktrees share Git refs and history; they are not security sandboxes, do not isolate external services or GPU jobs, and do not inherit untracked state or local environment files. Adopt or reconcile each worktree independently. The helper never removes worktrees, forces branch changes or merges. The guard requires user authorization for worktree-changing commands.
 
 **Adaptive context (experimental, opt-in):** the default remains full saved-state injection. For a fresh, independent task where continuity is not needed immediately, start a new local agent process with the environment variable:
 
