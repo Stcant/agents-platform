@@ -396,6 +396,7 @@ def check_plan_exec(sandbox):
 def main():
     subprocess.run([sys.executable, str(KIT / "evals/offline/test_guard.py")], check=True)
     subprocess.run([sys.executable, str(KIT / "evals/offline/test_tools.py")], check=True)
+    subprocess.run([sys.executable, str(KIT / "evals/offline/test_workspace.py")], check=True)
     claude = os.environ.get("CLAUDE") or shutil.which("claude")
     if not claude:
         raise SystemExit("claude not found; set CLAUDE to the Claude Code binary")
