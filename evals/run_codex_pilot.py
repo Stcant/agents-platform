@@ -90,7 +90,7 @@ def main():
     parser.add_argument("--execute", action="store_true", help="Consumes Codex allowance or API quota")
     args = parser.parse_args()
     print(json.dumps({"status": "PLANNED", "model": args.model,
-                      "pairs": args.runs, "max_model_invocations": 2 * args.runs,
+                      "pairs": args.runs, "max_cli_runs": 2 * args.runs,
                       "test": "synthetic context continuity only"}), flush=True)
     if not args.execute:
         return 0
