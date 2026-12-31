@@ -2,7 +2,7 @@
 
 A plugin for Claude Code, also installable in Codex and, through an adapter, in OpenCode. It steers ordinary coding requests toward readable, maintainable code, keeps each project's state across sessions and spends as little context as possible.
 
-Plugin 2.9.1, tested on Claude Code 2.1.346, OpenCode 2.5.1 and Codex 0.177.4.
+Plugin 2.10.0, tested on Claude Code 2.1.346, OpenCode 2.5.1 and Codex 0.177.4.
 
 ## Quick start
 
@@ -221,6 +221,47 @@ Progress: <done>/<total> <unit> — count: <read-only command>   (only when the 
 | OpenCode refuses a commit in `opencode run` | Intended: commit yourself or use the TUI |
 
 ---
+
+## Explicit verification and diagnostics
+
+From a local checkout of this kit, run:
+
+```bash
+python3 core/bin/dev-brain-check doctor --repo /path/to/project
+```
+
+Doctor reports available binaries, a Git root marker, the state size status and the presence of plugin files. It does not prove that the host loaded or trusted hooks and does not print the state.
+
+To verify a project, create a trusted JSON configuration (review it yourself before execution):
+
+```json
+{"checks":[{"name":"tests","argv":["python3","-m","unittest","discover"],"timeout_seconds":60}]}
+```
+
+Run the following yourself, with the appropriate paths:
+
+```bash
+python3 core/bin/dev-brain-check verify --repo /path/to/project --config checks.json
+python3 core/bin/dev-brain-check verify --repo /path/to/project --config checks.json --execute
+```
+
+Without `--execute` it reports NOT RUN (exit 2). With it, each command runs directly, without an implicit shell, and returns PASS or FAIL, exit code and duration in JSON. Overall PASS exits 0; failures exit 2. This is a manually invoked acceptance gate, not an installed Stop hook. Only use configurations and code you trust: commands have your local privileges, and timeouts do not guarantee cleanup of descendant processes. Output is suppressed rather than retained; run a failing command separately to diagnose it. No telemetry is uploaded or stored automatically. Never include secrets in check names.
+
+**OpenAI / Codex first:** after installing the plugin and trusting its hooks in Codex (see installation), use the local checkout to plan a paired continuity pilot:
+
+```bash
+python3 evals/run_codex_pilot.py --model YOUR_OPENAI_MODEL --runs 3
+```
+
+Replace YOUR_OPENAI_MODEL with a model available to your Codex login. Add `--execute` to use your Codex allowance or API quota. Each pair uses fresh synthetic Git repositories and a random acceptance code, toggles the installed plugin via the documented config override, and uses the same model in a read-only ephemeral session. The runner reports status, token usage and duration as JSON lines; a missing completion, tool use or unexpected answer stops the pilot. Use a dedicated Codex environment with no unrelated hooks, plugins or MCP servers for a clean comparison. Hook trust, installed plugin version and model availability must be checked beforehand. This measures context injection/recall, not code quality, and does not impose a dollar spending cap. Real-model execution is not yet verified.
+
+**Optional Claude comparison:** plan the existing model ablations without spending tokens:
+
+```bash
+python3 evals/run_benchmarks.py --model haiku --model sonnet --runs 3 --budget-per-model 2
+```
+
+Add `--execute` only when you want to use your local Claude credentials and quota. The requested budget is passed to the host per model, not an independently enforced billing limit. The wrapper runs the existing synthetic cases, not real-project benchmarks; it reports exit status and elapsed time, not an independent quality score. Claude's own evaluation output contains the scores.
 
 ## 11. Known limits
 

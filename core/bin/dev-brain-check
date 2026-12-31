@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+"""Explicit project verification and read-only diagnostics (standard library only)."""
+import argparse
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import time
+
+MAX_CONFIG_BYTES = 65536
+MAX_TIMEOUT_SECONDS = 600
+
+
+def read_checks(path):
+    if path.stat().st_size > MAX_CONFIG_BYTES:
+        raise ValueError("configuration exceeds size limit")
+    config = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(config, dict) or set(config) != {"checks"}:
+        raise ValueError("expected an object containing checks")
+    checks = config["checks"]
+    if not isinstance(checks, list) or not checks:
+        raise ValueError("checks must be a non-empty list")
+    names = set()
+    for check in checks:
+        if not isinstance(check, dict) or set(check) != {"name", "argv", "timeout_seconds"}:
+            raise ValueError("each check needs name, argv and timeout_seconds")
+        name, argv, timeout = check["name"], check["argv"], check["timeout_seconds"]
+        if (not isinstance(name, str) or not name.strip() or len(name) > 80
+                or name in names):
+            raise ValueError("check names must be unique and 1–80 characters")
+        names.add(name)
+        if (not isinstance(argv, list) or not argv or not all(
+                isinstance(arg, str) and arg and "\0" not in arg for arg in argv)):
+            raise ValueError("argv must be a non-empty list of non-empty strings")
+        if type(timeout) is not int or not 1 <= timeout <= MAX_TIMEOUT_SECONDS:
+            raise ValueError("timeout_seconds must be an integer from 1 to 600")
+    return checks
+
+
+def verify(checks, root, execute):
+    results = []
+    for check in checks:
+        record = {"name": check["name"], "status": "NOT RUN"}
+        if execute:
+            started = time.monotonic()
+            try:
+                completed = subprocess.run(
+                    check["argv"], cwd=root, stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                    timeout=check["timeout_seconds"], check=False,
+                )
+                record.update(status="PASS" if completed.returncode == 0 else "FAIL",
+                              exit_code=completed.returncode)
+            except subprocess.TimeoutExpired:
+                record.update(status="FAIL", reason="timeout")
+            except OSError:
+                record.update(status="FAIL", reason="could not start")
+            record["duration_seconds"] = round(time.monotonic() - started, 3)
+        results.append(record)
+    return results
+
+
+def doctor(root):
+    state = root / ".dev-brain" / "STATE.md"
+    try:
+        if state.is_symlink() or state.parent.is_symlink():
+            raise OSError("state is a symbolic link")
+        # Read only the bounded state; do not emit its contents.
+        with state.open(encoding="utf-8") as handle:
+            size = len(handle.read(3001).strip())
+        state_status = "oversized" if size > 3000 else "present" if size else "empty"
+    except FileNotFoundError:
+        state_status = "missing"
+    except (OSError, UnicodeError):
+        state_status = "unreadable"
+    return {
+        "runtimes": {name: shutil.which(name) is not None
+                     for name in ("python3", "git", "claude", "codex", "opencode")},
+        "git_root_marker": (root / ".git").exists(),
+        "state": state_status,
+        "plugin_files_present": all(
+            (Path(__file__).resolve().parents[1] / path).is_file()
+            for path in ("AGENTS.md", "ENGINEERING.md", "hooks/hooks.json")),
+        "hook_trust": "NOT CHECKED",
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=("verify", "doctor"))
+    parser.add_argument("--repo", type=Path, default=Path.cwd())
+    parser.add_argument("--config", type=Path, help="Explicit path to a trusted JSON configuration")
+    parser.add_argument("--execute", action="store_true", help="Run the trusted verification commands")
+    args = parser.parse_args()
+    root = args.repo.resolve()
+    if not root.is_dir():
+        parser.error("--repo must be a directory")
+    if args.action == "doctor":
+        if args.config or args.execute:
+            parser.error("doctor does not take --config or --execute")
+        print(json.dumps(doctor(root), indent=2))
+        return 0
+    if not args.config:
+        parser.error("verify requires --config; no commands are discovered automatically")
+    try:
+        config = args.config if args.config.is_absolute() else root / args.config
+        checks = read_checks(config)
+    except (OSError, UnicodeError, ValueError):
+        print(json.dumps({"status": "FAIL", "reason": "invalid or unreadable configuration"}))
+        return 2
+    results = verify(checks, root, args.execute)
+    status = "NOT RUN" if not args.execute else (
+        "PASS" if all(item["status"] == "PASS" for item in results) else "FAIL")
+    print(json.dumps({"status": status, "checks": results}, indent=2))
+    return 0 if status == "PASS" else 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
