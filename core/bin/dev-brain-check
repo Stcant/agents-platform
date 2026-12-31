@@ -64,6 +64,8 @@ def verify(checks, root, execute):
 def doctor(root):
     state = root / ".dev-brain" / "STATE.md"
     try:
+        if state.is_symlink() or state.parent.is_symlink():
+            raise OSError("state is a symbolic link")
         # Read only the bounded state; do not emit its contents.
         with state.open(encoding="utf-8") as handle:
             size = len(handle.read(3001).strip())
