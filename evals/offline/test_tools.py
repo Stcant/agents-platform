@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise the new CLI boundaries without a model or network."""
 import json
+import importlib.util
 from pathlib import Path
 import subprocess
 import sys
@@ -98,6 +99,37 @@ class BenchmarkTests(unittest.TestCase):
                                          "--budget-per-model", budget],
                                         capture_output=True, text=True)
                 self.assertNotEqual(result.returncode, 0)
+
+
+class CodexPilotTests(unittest.TestCase):
+    def test_preview_requires_no_login(self):
+        result = subprocess.run([sys.executable, str(KIT / "evals/run_codex_pilot.py"),
+                                 "--model", "example-model", "--runs", "2"],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["max_cli_runs"], 4)
+
+    def test_trace_and_plugin_switch(self):
+        spec = importlib.util.spec_from_file_location("pilot", KIT / "evals/run_codex_pilot.py")
+        pilot = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(pilot)
+        events = [
+            {"type": "item.completed", "item": {"type": "agent_message", "text": "UNKNOWN"}},
+            {"type": "turn.completed", "usage": {"input_tokens": 10, "output_tokens": 1}},
+        ]
+        raw = "\n".join(map(json.dumps, events))
+        answer, usage, tools_used = pilot.parse_events(raw)
+        self.assertEqual(answer, "UNKNOWN")
+        self.assertEqual(usage["input_tokens"], 10)
+        self.assertFalse(tools_used)
+        raw += "\n" + json.dumps({"type": "item.started", "item": {"type": "command_execution"}})
+        self.assertTrue(pilot.parse_events(raw)[2])
+        with self.assertRaises(ValueError):
+            pilot.parse_events("{}")
+        for enabled in (False, True):
+            cmd = pilot.command("codex", "example-model", KIT, enabled)
+            self.assertIn(pilot.PLUGIN + ("=true" if enabled else "=false"), cmd)
+            self.assertIn("read-only", cmd)
 
 
 if __name__ == "__main__":
